@@ -1,23 +1,9 @@
+mod cli;
 mod store;
-use clap::{Parser, Subcommand};
+use cli::{get_cli, Commands};
 use store::{read_content, write_content, Activity};
 
 use time::OffsetDateTime;
-
-#[derive(Parser)]
-#[command(version, about, long_about = None)]
-struct Cli {
-    #[command(subcommand)]
-    command: Option<Commands>,
-}
-
-#[derive(Subcommand)]
-enum Commands {
-    Status,
-    Log,
-    Do { name: String },
-    End, // TODO: Switch to end one and start another one
-}
 
 fn current(activities: &Vec<Activity>) -> Option<&Activity> {
     let index = activities.iter().position(|ac| ac.end == None);
@@ -37,17 +23,25 @@ fn status(activities: &Vec<Activity>) {
     }
 }
 
-fn start(activities: &mut Vec<Activity>, name: String) {
+fn start(activities: &mut Vec<Activity>, name: String, since: Option<OffsetDateTime>) {
     let cur = current(activities);
     match cur {
-        Some(cur) => println!("Already active! {:}.", cur),
+        Some(cur) => println!("Already active! {:}", cur),
         None => {
-            println!("Started {:}.", name);
-            activities.push(Activity {
-                name: name,
-                start: OffsetDateTime::now_utc(),
-                end: None,
-            })
+            let new = match since {
+                Some(since) => Activity {
+                    name: name,
+                    start: since,
+                    end: None,
+                },
+                None => Activity {
+                    name: name,
+                    start: OffsetDateTime::now_utc(),
+                    end: None,
+                },
+            };
+            println!("Started {:}.", new);
+            activities.push(new);
         }
     }
 }
@@ -69,13 +63,13 @@ fn print_log(activities: &Vec<Activity>) {
 }
 
 fn main() {
-    let cli = Cli::parse();
+    let cli = get_cli();
 
     let mut content = read_content();
 
     match &cli.command {
         Some(Commands::Status) => status(&content),
-        Some(Commands::Do { name }) => start(content.as_mut(), name.to_string()),
+        Some(Commands::Do { name, since }) => start(content.as_mut(), name.to_string(), *since),
         Some(Commands::Log) => print_log(&content),
         Some(Commands::End) => end(content.as_mut()),
         None => {}
