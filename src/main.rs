@@ -4,8 +4,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Result;
 use time::OffsetDateTime;
 
-const CONFIGPATH: &str = "time_sheet.json";
-
+fn configpath() -> String {
+    let home: String = std::env::var("HOME").unwrap();
+    let config_path: String = format!("{}/.time_sheet.json", home);
+    return config_path;
+}
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 struct Cli {
@@ -82,7 +85,7 @@ fn print_log(activities: &Vec<Activity>) {
     println!("{:?} activities logged.", activities.len());
 }
 
-fn read_content(path: &str) -> Vec<Activity> {
+fn read_content(path: String) -> Vec<Activity> {
     let result = std::fs::read_to_string(path);
     let result: String = match result {
         Ok(result) => result,
@@ -99,7 +102,7 @@ fn read_content(path: &str) -> Vec<Activity> {
 fn main() {
     let cli = Cli::parse();
 
-    let mut content = read_content(CONFIGPATH);
+    let mut content = read_content(configpath());
 
     match &cli.command {
         Some(Commands::Status) => status(&content),
@@ -109,12 +112,12 @@ fn main() {
 
         None => {}
     }
-    write_content(content, CONFIGPATH);
+    write_content(content, configpath());
 }
 use std::fs::File;
 use std::io::Write;
 
-fn write_content(content: Vec<Activity>, configpath: &str) {
+fn write_content(content: Vec<Activity>, configpath: String) {
     let j = serde_json::to_vec(&content).expect("Unable to serialize json.");
     let mut file = File::create(configpath).expect("Couldn't create empty file");
     println!("Writing to file {:?}", configpath);
