@@ -4,7 +4,7 @@ use time::OffsetDateTime;
 
 fn configpath() -> String {
     let home: String = std::env::var("HOME").unwrap();
-    let config_path: String = format!("{}/.dev_time_sheet.json", home);
+    let config_path: String = format!("{}/.time_sheet.json", home);
     return config_path;
 }
 #[derive(Parser)]
@@ -109,12 +109,12 @@ fn read_content(path: String) -> Vec<Activity> {
     let result = std::fs::read_to_string(path);
     let result: String = match result {
         Ok(result) => result,
-        Err(error) => String::new(),
+        Err(_) => String::new(),
     };
 
     let result: Vec<Activity> = match serde_json::from_str(&result) {
         Ok(result) => result,
-        Err(error) => Vec::new(),
+        Err(_) => Vec::new(),
     };
     return result;
 }
