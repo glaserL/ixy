@@ -3,7 +3,7 @@ mod store;
 use cli::{get_cli, Commands};
 use store::{read_content, write_content, Activity};
 
-use time::OffsetDateTime;
+use time::{Date, OffsetDateTime};
 
 fn current(activities: &Vec<Activity>) -> Option<&Activity> {
     let index = activities.iter().position(|ac| ac.end == None);
@@ -56,9 +56,21 @@ fn end(activities: &mut Vec<Activity>) {
         println!("Currently not working on anything.");
     }
 }
-fn print_log(activities: &Vec<Activity>) {
+fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
+    match when {
+        Some(when) => println!("Activities on {}", when),
+        None => (),
+    }
+    if when.is_some() {}
     for ele in activities {
-        println!("{:}", ele);
+        match when {
+            Some(when) => {
+                if ele.start.date() == when {
+                    println!("{:}", ele)
+                }
+            }
+            None => println!("{:}", ele),
+        }
     }
 }
 
@@ -70,7 +82,7 @@ fn main() {
     match &cli.command {
         Some(Commands::Status) => status(&content),
         Some(Commands::Do { name, since }) => start(content.as_mut(), name.to_string(), *since),
-        Some(Commands::Log) => print_log(&content),
+        Some(Commands::Log { when, .. }) => print_log(&content, *when),
         Some(Commands::End) => end(content.as_mut()),
         None => {}
     }
