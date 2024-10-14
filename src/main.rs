@@ -1,5 +1,6 @@
 mod cli;
 mod store;
+mod parse;
 use cli::{get_cli, Commands};
 use store::{read_content, write_content, Activity};
 
