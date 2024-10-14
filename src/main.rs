@@ -2,7 +2,6 @@ mod cli;
 mod parse;
 mod store;
 use cli::{get_cli, Commands};
-use std::fmt;
 use store::{read_content, write_content, Activity};
 
 use time::{Date, Duration, OffsetDateTime};
@@ -25,55 +24,7 @@ fn status(activities: &Vec<Activity>) {
     }
 }
 
-type Result<T> = std::result::Result<T, ActivityCreationError>;
 
-// Define our error types. These may be customized for our error handling cases.
-// Now we will be able to write our own errors, defer to an underlying error
-// implementation, or do something in between.
-#[derive(Debug, Clone)]
-struct ActivityCreationError;
-
-// Generation of an error is completely separate from how it is displayed.
-// There's no need to be concerned about cluttering complex logic with the display style.
-//
-// Note that we don't store any extra info about the errors. This means we can't state
-// which string failed to parse without modifying our types to carry that information.
-impl fmt::Display for ActivityCreationError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "Invalid combination of Activity data")
-    }
-}
-
-fn build_activity(
-    name: String,
-    start: Option<OffsetDateTime>,
-    end: Option<OffsetDateTime>,
-    duration: Option<Duration>,
-) -> Result<Activity> {
-    match (start, end, duration) {
-        (Some(start), Some(end), None) => Ok(Activity {
-            name,
-            start,
-            end: Some(end),
-        }),
-        (Some(start), None, Some(duration)) => Ok(Activity {
-            name,
-            start,
-            end: Some(start + duration),
-        }),
-        (None, None, None) => Ok(Activity {
-            name,
-            start: OffsetDateTime::now_utc(),
-            end: None,
-        }),
-        (Some(start), None, None) => Ok(Activity {
-            name,
-            start,
-            end: None,
-        }),
-        _ => Err(ActivityCreationError),
-    }
-}
 
 fn start(
     activities: &mut Vec<Activity>,
@@ -83,7 +34,7 @@ fn start(
     duration: Option<Duration>,
 ) {
     let cur = current(activities);
-    let new = build_activity(name, since, end, duration);
+    let new = Activity::from(name, since, end, duration);
     match new {
         Ok(Activity { end: None, .. }) if cur.is_some() => {
             println!("Already running {:}!", cur.unwrap())
@@ -92,15 +43,14 @@ fn start(
             println!("Started {:}", new);
             activities.push(new);
         }
-        Err(err) => println!("{:}", err),
+        Err(err) => println!("{:?}", err),
     }
 }
 
 fn end(activities: &mut Vec<Activity>) {
     let index = activities.iter().position(|ac| ac.end == None);
     if let Some(index) = index {
-        let now = OffsetDateTime::now_utc();
-        activities[index].end = Some(now);
+        activities[index].end_now();
         println!("Finished! {:}", activities[index]);
     } else {
         println!("Currently not working on anything.");
