@@ -56,6 +56,16 @@ fn end(activities: &mut Vec<Activity>) {
         println!("Currently not working on anything.");
     }
 }
+
+fn pretty_datetime(a: Option< OffsetDateTime >) -> String {
+    if a.is_none() {
+        return String::from("..");
+    }
+    let a = a.unwrap();
+
+    return format!("{: >2}:{:0>2}",a.hour(),a.minute());
+
+}
 fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
     match when {
         Some(when) => println!("Activities on {}", when),
@@ -66,10 +76,11 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
         match when {
             Some(when) => {
                 if ele.start.date() == when {
-                    println!("{:}", ele)
+                    println!("{:} | {:}-{:}", ele, pretty_datetime(Some(ele.start)), pretty_datetime(ele.end))
                 }
             }
-            None => println!("{:}", ele),
+            None => 
+                    println!("{:} | {:}-{:}", ele, pretty_datetime(Some(ele.start)), pretty_datetime(ele.end))
         }
     }
 }
