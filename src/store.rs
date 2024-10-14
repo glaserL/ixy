@@ -1,9 +1,8 @@
-use std::{fmt, fs::File};
-use std::io::Write;
 use serde::{Deserialize, Serialize};
-use time::OffsetDateTime;
+use std::io::Write;
 use std::ops::Sub;
-
+use std::{fmt, fs::File};
+use time::OffsetDateTime;
 
 #[derive(Serialize, Deserialize)]
 pub struct Activity {
@@ -34,7 +33,6 @@ fn fmt_duration(d: time::Duration) -> String {
     };
     return duration_fmt;
 }
-
 
 fn configpath() -> String {
     let home: String = std::env::var("HOME").unwrap();

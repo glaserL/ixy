@@ -1,6 +1,6 @@
-use crate::parse::{parse_date, parse_offsetdatetime};
+use crate::parse::{parse_date, parse_offsetdatetime, parse_duration};
 use clap::{Parser, Subcommand};
-use time::{Date, OffsetDateTime};
+use time::{Date, Duration, OffsetDateTime};
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -29,4 +29,16 @@ pub enum Commands {
         since: Option<OffsetDateTime>,
     },
     End,
+    Did {
+        name: String,
+
+        #[arg(short, long, value_parser = parse_offsetdatetime)]
+        begin: Option<OffsetDateTime>,
+
+        #[arg(short, long, value_parser = parse_offsetdatetime)]
+        end: Option<OffsetDateTime>,
+
+        #[arg(short, long="for", value_parser = parse_duration)]
+        duration: Option<Duration>,
+    },
 }
