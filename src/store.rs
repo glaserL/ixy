@@ -32,10 +32,10 @@ pub struct Activity {
     pub end: Option<OffsetDateTime>,
 }
 
-fn with_local(
-    offset_time: OffsetDateTime,
-) -> Result<OffsetDateTime,ActivityCreationError > {
-    return UtcOffset::current_local_offset().map(|offset| offset_time.replace_offset(offset)).map_err(|_| ActivityCreationError);
+fn with_local(offset_time: OffsetDateTime) -> Result<OffsetDateTime, ActivityCreationError> {
+    return UtcOffset::current_local_offset()
+        .map(|offset| offset_time.replace_offset(offset))
+        .map_err(|_| ActivityCreationError);
 }
 
 impl Activity {
@@ -66,11 +66,19 @@ impl Activity {
         let new = Activity::new(name);
 
         let new = match (new, start, end, duration) {
+            (Ok(new), None, None, None) => Ok(new),
             (Ok(mut new), Some(start), None, None) => {
-                return with_local(start).map(|local| { new.start = local; return new; });
+                return with_local(start).map(|local| {
+                    new.start = local;
+                    return new;
+                });
             }
-            (Ok(mut new), Some(_), Some(end), None) => {
-                return with_local(end).map(|local| { new.end(local); return new; });
+            (Ok(mut new), Some(start), Some(end), None) => {
+                let start = with_local(start);
+                let end = with_local(end);
+                new.end(end.unwrap());
+                new.start = start.unwrap();
+                return Ok(new);
             }
             (Ok(mut new), None, None, Some(duration)) => {
                 new.end = Some(new.start);
@@ -78,7 +86,10 @@ impl Activity {
                 return Ok(new);
             }
             (Ok(mut new), Some(start), None, Some(duration)) => {
-                return with_local(start + duration).map(|local| { new.end(local); return new; });
+                return with_local(start + duration).map(|local| {
+                    new.end(local);
+                    return new;
+                });
             }
             _ => Err(ActivityCreationError),
         };
@@ -127,10 +138,10 @@ pub enum GenericError {
     IOError(std::io::Error),
     ParseError(serde_json::Error),
 }
-impl error::Error for GenericError{
+impl error::Error for GenericError {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match *self {
-            GenericError::IOError(ref e)=> Some(e),
+            GenericError::IOError(ref e) => Some(e),
             // The cause is the underlying implementation error type. Is implicitly
             // cast to the trait object `&error::Error`. This works because the
             // underlying type already implements the `Error` trait.
@@ -143,8 +154,6 @@ impl fmt::Display for GenericError {
         write!(f, "Issue when reading time_sheet data.")
     }
 }
-
-
 
 impl From<std::io::Error> for GenericError {
     fn from(e: std::io::Error) -> Self {
@@ -161,7 +170,7 @@ fn read_content_inner(path: &str) -> Result<Vec<Activity>, GenericError> {
     println!("Reading from {:}", path);
 
     let check = std::fs::exists(path);
-    let _init :Result<(), GenericError> = match check {
+    let _init: Result<(), GenericError> = match check {
         Ok(check) => {
             if !check {
                 println!("Created file at {:}", path);
@@ -169,10 +178,9 @@ fn read_content_inner(path: &str) -> Result<Vec<Activity>, GenericError> {
             } else {
                 Ok(())
             }
-        },
+        }
         Err(err) => Err(GenericError::IOError(err)),
     };
-
 
     let result = std::fs::read_to_string(path)
         .map_err(|err| {
