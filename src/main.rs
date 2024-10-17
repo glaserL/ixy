@@ -2,7 +2,7 @@ mod cli;
 mod parse;
 mod store;
 use cli::{get_cli, Commands};
-use store::{read_content, write_content, Activity};
+use store::{read_content, write_content, Activity, GenericError};
 
 use time::{Date, Duration, OffsetDateTime};
 
@@ -85,10 +85,15 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
     }
 }
 
-fn main() {
+fn main() -> Result<(), GenericError> {
     let cli = get_cli();
 
-    let mut content = read_content();
+    let mut content = match read_content(){
+        Ok(content ) => content,
+        Err(err) => { println!("Error reading timesheet! {:?}, {:?}", err, err); return Err(err) },
+    };
+    
+
 
     match &cli.command {
         Some(Commands::Status) => status(&content),
@@ -108,4 +113,5 @@ fn main() {
         None => {}
     }
     write_content(content);
+    Ok(())
 }
