@@ -24,7 +24,8 @@ impl fmt::Display for ActivityCreationError {
         write!(f, "Invalid combination of Activity data")
     }
 }
-#[derive(Serialize, Deserialize)]
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct Activity {
     pub name: String,
     pub start: OffsetDateTime,
@@ -190,4 +191,73 @@ pub fn read_content() -> Result<Vec<Activity>, GenericError> {
     let result = read_content_inner(&configpath());
 
     return result;
+}
+
+#[cfg(test)]
+mod tests {
+
+    const SINGLE_ACTIVITY_LIST: &str = "[{\"name\":\"break\",\"start\":[2024,289,16,28,13,42928000,2,0,0],\"end\":[2024,289,16,28,16,805869000,2,0,0]}]";
+
+    use tempfile::NamedTempFile;
+
+    use super::*;
+
+    #[test]
+    fn file_with_data_is_parsed() {
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all(SINGLE_ACTIVITY_LIST.as_bytes()).unwrap();
+        let data = read_content_inner(file.path().to_str().unwrap());
+        assert!(data.is_ok(), "Data should be readable");
+        assert_eq!(data.unwrap().len(), 1);
+    }
+    #[test]
+    fn activity_can_be_parsed() {
+        let raw = "{\"name\":\"break\",\"start\":[2024,289,16,28,13,42928000,2,0,0],\"end\":[2024,289,16,28,16,805869000,2,0,0]}";
+        let activity: Result<Activity, serde_json::Error> = serde_json::from_str(&raw);
+
+        assert!(activity.is_ok(), "Data should be readable");
+        assert_eq!(activity.unwrap().name, "break");
+    }
+
+    #[test]
+    fn empty_file_fails() -> std::result::Result<(), String> {
+        let file = NamedTempFile::new().unwrap();
+        let data = read_content_inner(file.path().to_str().unwrap());
+        assert!(data.is_err(), "Empty file should fail");
+        let error = data.err().unwrap();
+        match error {
+            GenericError::IOError(_) => {
+                return Err(String::from("There should be no IO Error here."))
+            }
+            GenericError::ParseError(_) => return Ok(()),
+        }
+    }
+    #[test]
+    fn non_existant_file_results_in_empty_vector() {
+        let file = NamedTempFile::new().unwrap();
+        let path = file.path().to_owned();
+
+        file.close().unwrap();
+        let data = read_content_inner(path.to_str().unwrap());
+        let empty_vec = Vec::new();
+        assert!(data.is_ok(), "Data should be readable");
+        assert_eq!(data.unwrap(), empty_vec);
+    }
+    #[test]
+    fn file_with_bad_data_fail() -> std::result::Result<(), String> {
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("This is pretty bad json to be honest".as_bytes())
+            .unwrap();
+
+        let data = read_content_inner(file.path().to_str().unwrap());
+
+        assert!(data.is_err(), "Bad data should fail");
+        let error = data.err().unwrap();
+        match error {
+            GenericError::IOError(_) => {
+                return Err(String::from("There should be no IO Error here."))
+            }
+            GenericError::ParseError(_) => return Ok(()),
+        }
+    }
 }
