@@ -24,8 +24,6 @@ fn status(activities: &Vec<Activity>) {
     }
 }
 
-
-
 fn start(
     activities: &mut Vec<Activity>,
     name: String,
@@ -57,14 +55,13 @@ fn end(activities: &mut Vec<Activity>) {
     }
 }
 
-fn pretty_datetime(a: Option< OffsetDateTime >) -> String {
+fn pretty_datetime(a: Option<OffsetDateTime>) -> String {
     if a.is_none() {
         return String::from("..");
     }
     let a = a.unwrap();
 
-    return format!("{: >2}:{:0>2}",a.hour(),a.minute());
-
+    return format!("{: >2}:{:0>2}", a.hour(), a.minute());
 }
 fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
     match when {
@@ -76,11 +73,20 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
         match when {
             Some(when) => {
                 if ele.start.date() == when {
-                    println!("{:} | {:}-{:}", ele, pretty_datetime(Some(ele.start)), pretty_datetime(ele.end))
+                    println!(
+                        "{:} | {:}-{:}",
+                        ele,
+                        pretty_datetime(Some(ele.start)),
+                        pretty_datetime(ele.end)
+                    )
                 }
             }
-            None => 
-                    println!("{:} | {:}-{:}", ele, pretty_datetime(Some(ele.start)), pretty_datetime(ele.end))
+            None => println!(
+                "{:} | {:}-{:}",
+                ele,
+                pretty_datetime(Some(ele.start)),
+                pretty_datetime(ele.end)
+            ),
         }
     }
 }
@@ -88,12 +94,13 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
 fn main() -> Result<(), GenericError> {
     let cli = get_cli();
 
-    let mut content = match read_content(){
-        Ok(content ) => content,
-        Err(err) => { println!("Error reading timesheet! {:?}, {:?}", err, err); return Err(err) },
+    let mut content = match read_content() {
+        Ok(content) => content,
+        Err(err) => {
+            println!("Error reading timesheet! {:?}, {:?}", err, err);
+            return Err(err);
+        }
     };
-    
-
 
     match &cli.command {
         Some(Commands::Status) => status(&content),
