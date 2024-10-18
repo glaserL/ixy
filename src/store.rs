@@ -121,9 +121,15 @@ fn fmt_duration(d: time::Duration) -> String {
 }
 
 fn configpath() -> String {
-    let home: String = std::env::var("HOME").unwrap();
-    let config_path: String = format!("{}/.time_sheet.json", home);
-    return config_path;
+    let ixy_path = std::env::var("IXY_LOG");
+    match ixy_path {
+        Ok(ixy_path) => return ixy_path,
+        Err(_) => {
+            let home: String = std::env::var("HOME").unwrap();
+            let config_path: String = format!("{}/.time_sheet.json", home);
+            return config_path;
+        }
+    }
 }
 
 pub fn write_content(content: Vec<Activity>) {
@@ -167,8 +173,6 @@ impl From<serde_json::Error> for GenericError {
     }
 }
 fn read_content_inner(path: &str) -> Result<Vec<Activity>, GenericError> {
-    println!("Reading from {:}", path);
-
     let check = std::fs::exists(path);
     let _init: Result<(), GenericError> = match check {
         Ok(check) => {
@@ -188,9 +192,7 @@ fn read_content_inner(path: &str) -> Result<Vec<Activity>, GenericError> {
             GenericError::IOError(err)
         })
         .and_then(|ok: String| {
-            println!("Reading {:?}", ok);
             let result = serde_json::from_str(&ok);
-            println!("Resulted in {:?}", result);
             result.map_err(|err| GenericError::ParseError(err))
         });
     return result;
