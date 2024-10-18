@@ -122,3 +122,97 @@ fn main() -> Result<(), GenericError> {
     write_content(content);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use assert_cmd::Command;
+    use predicates::prelude::predicate;
+    use tempfile::NamedTempFile;
+    const SINGLE_ACTIVITY_LIST: &str =
+        "[{\"name\":\"break\",\"start\":[2024,289,16,28,13,42928000,2,0,0],\"end\":null}]";
+
+    #[test]
+    fn add_activity_simple() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("activity"));
+    }
+    #[test]
+    fn add_activity_with_begin() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        cmd.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .arg("--since")
+            .arg("14:00")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Started"));
+    }
+    #[test]
+    fn status_nothing() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        let assert = cmd.env("IXY_LOG", file.path()).arg("status").assert();
+        assert.success().stdout(predicate::str::contains(
+            "Currently not working on anything.",
+        ));
+    }
+    #[test]
+    fn status_when_running_shows_activity() {
+        let mut add = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        add.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .assert()
+            .success();
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        let assert = cmd.env("IXY_LOG", file.path()).arg("status").assert();
+        assert
+            .success()
+            .stdout(predicate::str::contains("activity"));
+    }
+    #[test]
+    fn add_while_running_fails() {
+        let mut add = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        add.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .assert()
+            .success();
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("will_fail")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Already running"));
+    }
+    #[test]
+    fn reads_log_file_from_env_var() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all(SINGLE_ACTIVITY_LIST.as_bytes()).unwrap();
+
+        let assert = cmd.env("IXY_LOG", file.path()).arg("log").assert();
+        assert.success().stdout(predicate::str::contains("break"));
+    }
+}
