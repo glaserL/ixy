@@ -7,6 +7,7 @@ use time::{Date, Duration, OffsetDateTime};
 #[command(version, about, long_about = None)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct Cli {
+    // Generates the completion code for the provided shell.
     #[arg(long = "generate", value_enum)]
     pub shell: Option<Shell>,
     #[command(subcommand)]
@@ -32,13 +33,13 @@ pub enum Commands {
     Did {
         name: String,
 
-        #[arg(short, long, value_parser = parse_offsetdatetime)]
+        #[arg(short, long="from", value_parser = parse_offsetdatetime)]
         begin: Option<OffsetDateTime>,
 
-        #[arg(short, long, value_parser = parse_offsetdatetime)]
+        #[arg(short, long="until", value_parser = parse_offsetdatetime, conflicts_with = "duration")]
         end: Option<OffsetDateTime>,
 
-        #[arg(short, long="for", value_parser = parse_duration)]
+        #[arg(short, long="for", value_parser = parse_duration, conflicts_with = "end")]
         duration: Option<Duration>,
     },
 }
@@ -65,6 +66,23 @@ mod tests {
             .arg("--generate")
             .arg("zsh")
             .arg("log")
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("cannot be used with"));
+    }
+    #[test]
+    fn did_start_for_and_until_are_exclusive() {
+        let file = NamedTempFile::new().unwrap();
+        let mut did = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        did.env("IXY_LOG", file.path())
+            .arg("did")
+            .arg("activity")
+            .arg("--from")
+            .arg("15:00")
+            .arg("--for")
+            .arg("3h")
+            .arg("--until")
+            .arg("16:00")
             .assert()
             .failure()
             .stderr(predicate::str::contains("cannot be used with"));
