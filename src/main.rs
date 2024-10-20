@@ -1,7 +1,10 @@
 mod cli;
 mod parse;
 mod store;
-use cli::{get_cli, Commands};
+use clap::{Command, CommandFactory, Parser};
+use clap_complete::{generate, Generator};
+use cli::{Cli, Commands};
+use std::io;
 use store::{read_content, write_content, Activity, GenericError};
 
 use time::{Date, Duration, OffsetDateTime};
@@ -91,8 +94,12 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
     }
 }
 
+fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
+    generate(gen, cmd, cmd.get_name().to_string(), &mut io::stdout());
+}
+
 fn main() -> Result<(), GenericError> {
-    let cli = get_cli();
+    let cli = Cli::parse();
 
     let mut content = match read_content() {
         Ok(content) => content,
@@ -101,6 +108,11 @@ fn main() -> Result<(), GenericError> {
             return Err(err);
         }
     };
+    if let Some(shell) = cli.shell {
+        let mut cmd = Cli::command();
+        eprintln!("Generating completion file for {:}...", shell);
+        print_completions(shell, &mut cmd);
+    }
 
     match &cli.command {
         Some(Commands::Status) => status(&content),
@@ -125,11 +137,11 @@ fn main() -> Result<(), GenericError> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
-
     use assert_cmd::Command;
     use predicates::prelude::predicate;
+    use std::io::Write;
     use tempfile::NamedTempFile;
+
     const SINGLE_ACTIVITY_LIST: &str =
         "[{\"name\":\"break\",\"start\":[2024,289,16,28,13,42928000,2,0,0],\"end\":null}]";
 
