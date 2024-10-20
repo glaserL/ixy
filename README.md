@@ -14,4 +14,4 @@ Install from git with cargo `cargo install --git https://github.com/glaserL/ixy`
 
 You can run `i --generate <SHELL>` to generate auto completions. E.g. for `zsh`, put the following in `~/.zshrc`:
 
-`eval $(i --generate zsh)`
+`eval "$(i --generate zsh)"`
