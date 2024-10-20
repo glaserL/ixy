@@ -137,9 +137,9 @@ fn main() -> Result<(), GenericError> {
 
 #[cfg(test)]
 mod tests {
-    use assert_cmd::Command;
-    use predicates::prelude::predicate;
     use std::io::Write;
+    use assert_cmd::Command;
+    use predicates::{boolean::PredicateBooleanExt, prelude::predicate};
     use tempfile::NamedTempFile;
 
     const SINGLE_ACTIVITY_LIST: &str =
@@ -226,5 +226,60 @@ mod tests {
 
         let assert = cmd.env("IXY_LOG", file.path()).arg("log").assert();
         assert.success().stdout(predicate::str::contains("break"));
+    }
+    #[test]
+    fn log_filters_today() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all(SINGLE_ACTIVITY_LIST.as_bytes()).unwrap();
+
+        let assert = cmd.env("IXY_LOG", file.path()).arg("log").arg("today").assert();
+        assert.success().stdout(predicate::str::contains("break").not());
+    }
+    #[test]
+    fn did_time_span() {
+        let mut add = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        add.env("IXY_LOG", file.path())
+            .arg("did")
+            .arg("activity")
+            .arg("--from")
+            .arg("15:00")
+            .arg("--until")
+            .arg("16:00")
+            .assert()
+            .success();
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("log")
+            .arg("today")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("activity"));
+    }
+    #[test]
+    fn did_start_time_and_duration() {
+        let mut add = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        add.env("IXY_LOG", file.path())
+            .arg("did")
+            .arg("activity")
+            .arg("--from")
+            .arg("15:00")
+            .arg("--for")
+            .arg("3h")
+            .assert()
+            .success();
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("log")
+            .arg("today")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("activity"));
     }
 }
