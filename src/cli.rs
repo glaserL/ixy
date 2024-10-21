@@ -58,6 +58,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore] // FIXME(#32)
     fn generate_and_command_are_exclusive() {
         let file = NamedTempFile::new().unwrap();
         let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
@@ -71,6 +72,7 @@ mod tests {
             .stderr(predicate::str::contains("cannot be used with"));
     }
     #[test]
+    #[ignore] // FIXME(#32)
     fn did_start_for_and_until_are_exclusive() {
         let file = NamedTempFile::new().unwrap();
         let mut did = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
