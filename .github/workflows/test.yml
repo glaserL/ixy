@@ -46,16 +46,18 @@ jobs:
   build-release:
     name: Build Release Artifacts
     needs: [test, version-check]
-    if: needs.test.outputs.target_version != needs.version-check.outputs.main_version
+    if: startsWith(github.ref, 'refs/tags/') || (needs.test.outputs.target_version != needs.version-check.outputs.main_version)
     runs-on: ${{ matrix.os }}
     strategy: 
       matrix:
        include: 
         - os: "ubuntu-latest"
           rust_target: x86_64-unknown-linux-gnu
-    
+        - os: "macos-latest"
+          rust_target: x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.rust_target }}
       - run: cargo test --release
       - run: cargo build --release --target ${{ matrix.rust_target }}
       - run: tar --create --file ixy-${{ matrix.os }}-${{ matrix.rust_target }}.tar target/${{ matrix.rust_target }}/release/I
@@ -63,6 +65,24 @@ jobs:
         with: 
           name: ixy-${{matrix.os }}-${{ matrix.rust_target }}
           path: ixy-${{matrix.os }}-${{ matrix.rust_target }}.tar
+          retention-days: 7
+  create-release:
+    needs: build-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: 
+          path: release/
+      - name: Release
+        id: release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref }}
+          token: ${{ secrets.ACTION_TOKEN }}
+          draft: true
+          files: release/*
+        
 
 
 
