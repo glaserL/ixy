@@ -10,9 +10,13 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
+  test:
+    name: Run basic tests
 
     runs-on: ubuntu-latest
+    outputs:
+    
+      target_version: ${{ steps.target_version.outputs.target_version }}
 
     steps:
     - uses: actions/checkout@v4
@@ -20,3 +24,50 @@ jobs:
       run: cargo build --verbose
     - name: Run tests
       run: cargo test --verbose
+    - name: Record PR version 
+      id: target_version
+      run: echo "target_version=$(cargo read-manifest | jq ".version")" >> "$GITHUB_OUTPUT"
+    - run: echo "target_version=$(cargo read-manifest | jq ".version")" 
+  version-check:
+    name: Check if version would increase
+    runs-on: ubuntu-latest
+    needs: test 
+    outputs:
+      main_version: ${{ steps.main_version.outputs.main_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with: 
+         token: ${{ github.token }} # Needed for act
+         ref: refs/heads/main
+      - name: Record PR version 
+        id: main_version
+        run: echo "main_version=$(cargo read-manifest | jq ".version")" >> "$GITHUB_OUTPUT"
+      - run: echo "main_version=$(cargo read-manifest | jq ".version")"
+  build-release:
+    name: Build Release Artifacts
+    needs: [test, version-check]
+    if: needs.test.outputs.target_version != needs.version-check.outputs.main_version
+    runs-on: ${{ matrix.os }}
+    strategy: 
+      matrix:
+       include: 
+        - os: "ubuntu-latest"
+          rust_target: x86_64-unknown-linux-gnu
+    
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release
+      - run: cargo build --release --target ${{ matrix.rust_target }}
+      - run: tar --create --file ixy-${{ matrix.os }}-${{ matrix.rust_target }}.tar target/${{ matrix.rust_target }}/release/I
+      - uses: actions/upload-artifact@v4
+        with: 
+          name: ixy-${{matrix.os }}-${{ matrix.rust_target }}
+          path: ixy-${{matrix.os }}-${{ matrix.rust_target }}.tar
+
+
+
+
+  
+
+
+
