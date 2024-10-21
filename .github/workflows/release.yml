@@ -36,11 +36,11 @@ jobs:
       - run: rustup target add ${{ matrix.rust_target }}
       - run: cargo test --release
       - run: cargo build --release --target ${{ matrix.rust_target }}
-      - run: tar --create --file ixy-${{ matrix.os }}-${{ matrix.rust_target }}.tar target/${{ matrix.rust_target }}/release/I
+      - run: tar -cvzf ixy-${{ matrix.os }}-${{ matrix.rust_target }}.tar.gz target/${{ matrix.rust_target }}/release/I README.md LICENCE
       - uses: actions/upload-artifact@v4
         with: 
           name: ixy-${{matrix.os }}-${{ matrix.rust_target }}
-          path: ixy-${{matrix.os }}-${{ matrix.rust_target }}.tar
+          path: ixy-${{matrix.os }}-${{ matrix.rust_target }}.tar.gz
           retention-days: 7
   create-release:
     needs: build-release
@@ -57,7 +57,7 @@ jobs:
           name: ${{ github.ref }}
           token: ${{ secrets.ACTION_TOKEN }}
           draft: true
-          files: release/*
+          files: release/*.tar.gz
         
 
 
