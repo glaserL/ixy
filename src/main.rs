@@ -110,7 +110,6 @@ fn main() -> Result<(), GenericError> {
     };
     if let Some(shell) = cli.shell {
         let mut cmd = Cli::command();
-        eprintln!("Generating completion file for {:}...", shell);
         print_completions(shell, &mut cmd);
     }
 
