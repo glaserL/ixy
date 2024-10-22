@@ -39,15 +39,23 @@ fn with_local(offset_time: OffsetDateTime) -> Result<OffsetDateTime, ActivityCre
 }
 
 impl Activity {
-    pub fn end_now(&mut self) {
+    pub fn end_now(&mut self) -> Result<(), ActivityCreationError> {
         let now = OffsetDateTime::now_local();
-        match now {
-            Ok(now) => self.end(now),
-            Err(_) => println!("Couldn't create time!"),
-        }
+
+        return now
+            .map_err(|_| ActivityCreationError)
+            .and_then(|end| self.end(end));
     }
-    pub fn end(&mut self, when: OffsetDateTime) {
-        self.end = Some(when);
+
+    pub fn end(&mut self, when: OffsetDateTime) -> Result<(), ActivityCreationError> {
+        let when = with_local(when);
+        println!("Trying to end {:?} at {:?}", self, when);
+        if when.as_ref().is_ok_and(|x| *x > self.start) {
+            self.end = Some(when.unwrap());
+        } else {
+            return Err(ActivityCreationError);
+        }
+        Ok(())
     }
     pub fn new(name: String) -> std::result::Result<Activity, IndeterminateOffset> {
         let now = OffsetDateTime::now_local();
@@ -76,7 +84,7 @@ impl Activity {
             (Ok(mut new), Some(start), Some(end), None) => {
                 let start = with_local(start);
                 let end = with_local(end);
-                new.end(end.unwrap());
+                new.end(end.unwrap())?;
                 new.start = start.unwrap();
                 return Ok(new);
             }
@@ -87,7 +95,7 @@ impl Activity {
             }
             (Ok(mut new), Some(start), None, Some(duration)) => {
                 return with_local(start + duration).map(|local| {
-                    new.end(local);
+                    new.end(local).unwrap();
                     return new;
                 });
             }
