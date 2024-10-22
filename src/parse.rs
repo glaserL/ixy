@@ -2,7 +2,8 @@ use time::{macros::format_description, Date, Duration, OffsetDateTime, Time};
 
 use regex::Regex;
 
-const REGEX: &str = r"^((?<h>\d+)(h|hour|hours))?((?<m>\d+)(m|min|minutes))?((?<s>\d+)(s|sec|second|seconds))?$";
+const REGEX: &str =
+    r"^((?<h>\d+)(h|hour|hours))?((?<m>\d+)(m|min|minutes))?((?<s>\d+)(s|sec|second|seconds))?$";
 type Result<T> = std::result::Result<T, TimeArgumentParseError>;
 
 // Define our error types. These may be customized for our error handling cases.
@@ -34,12 +35,17 @@ fn _parse_duration(arg: &str) -> Result<Duration> {
         return Err(TimeArgumentParseError);
     };
     let hours = extract_unit(&caps.name("h").map_or("", |m| m.as_str()), Duration::hours);
-    let minutes = extract_unit(&caps.name("m").map_or("", |m| m.as_str()), Duration::minutes);
-    let seconds = extract_unit(&caps.name("s").map_or("", |m| m.as_str()), Duration::seconds);
+    let minutes = extract_unit(
+        &caps.name("m").map_or("", |m| m.as_str()),
+        Duration::minutes,
+    );
+    let seconds = extract_unit(
+        &caps.name("s").map_or("", |m| m.as_str()),
+        Duration::seconds,
+    );
     match (hours, minutes, seconds) {
-        (Ok(h), Ok(m), Ok(s)) => Ok( h+m+s ),
-        _ => Err(TimeArgumentParseError)
-
+        (Ok(h), Ok(m), Ok(s)) => Ok(h + m + s),
+        _ => Err(TimeArgumentParseError),
     }
 }
 pub fn parse_duration(arg: &str) -> std::result::Result<Duration, String> {
