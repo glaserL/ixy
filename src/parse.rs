@@ -57,7 +57,7 @@ pub fn parse_duration(arg: &str) -> std::result::Result<Duration, String> {
 }
 
 pub fn parse_offsetdatetime(arg: &str) -> std::result::Result<OffsetDateTime, String> {
-    let my_format = format_description!("[hour]:[minute]");
+    let my_format = format_description!("[hour padding:None]:[minute]");
     let time = Time::parse(arg, &my_format);
     match time {
         Ok(time) => {
@@ -103,6 +103,8 @@ pub fn parse_date(arg: &str) -> std::result::Result<time::Date, String> {
 #[cfg(test)]
 mod tests {
 
+    use time::macros::time;
+
     use super::*;
 
     #[test]
@@ -138,6 +140,16 @@ mod tests {
     fn duration_minutes_and_seconds() {
         let result = parse_duration("15min10s");
         assert_eq!(result, Ok(Duration::minutes(15) + Duration::seconds(10)));
+    }
+    #[test]
+    fn time_single_digit_hour() {
+        let result = parse_offsetdatetime("9:30");
+        assert_eq!(result.unwrap().time(), time!(9:30));
+    }
+    #[test]
+    fn time_hour() {
+        let result = parse_offsetdatetime("19:30");
+        assert_eq!(result.unwrap().time(), time!(19:30));
     }
     #[test]
     fn empty_fails() -> std::result::Result<(), String> {
