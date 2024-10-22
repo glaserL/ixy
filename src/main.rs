@@ -48,11 +48,30 @@ fn start(
     }
 }
 
-fn end(activities: &mut Vec<Activity>) {
+fn end(activities: &mut Vec<Activity>, ago: Option<Duration>, at: Option<OffsetDateTime>) {
     let index = activities.iter().position(|ac| ac.end == None);
     if let Some(index) = index {
-        activities[index].end_now();
-        println!("Finished! {:}", activities[index]);
+        let end_time: Option<OffsetDateTime> = match (ago, at) {
+            (Some(ago), None) => OffsetDateTime::now_local()
+                .and_then(|ok| Ok(ok - ago))
+                .map_err(|err| {
+                    println!("Something went wrong! {:?}", err);
+                    err
+                })
+                .ok(),
+            (None, Some(at)) => Some(at),
+            (None, None) => None,
+            _ => None,
+        };
+        let _ = match end_time {
+            Some(end_time) => activities[index].end(end_time),
+            None => activities[index].end_now(),
+        }
+        .and_then(|_| {
+            println!("Finished! {:}", activities[index]);
+            Ok(())
+        })
+        .map_err(|err| println!("Couldn't end activity: {:?}", err));
     } else {
         println!("Currently not working on anything.");
     }
@@ -119,7 +138,7 @@ fn main() -> Result<(), GenericError> {
             start(content.as_mut(), name.to_string(), *since, None, None)
         }
         Some(Commands::Log { when, .. }) => print_log(&content, *when),
-        Some(Commands::End) => end(content.as_mut()),
+        Some(Commands::End { ago, at }) => end(content.as_mut(), *ago, *at),
         Some(Commands::Did {
             name,
             begin,
@@ -172,6 +191,100 @@ mod tests {
             .assert()
             .success()
             .stdout(predicate::str::contains("Started"));
+    }
+    #[test]
+    #[ignore] // FIXME(#32)
+    fn end_with_time() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        cmd.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .arg("--since")
+            .arg("10:00")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Started"));
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("end")
+            .arg("--at")
+            .arg("11:00")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("activity"));
+    }
+    #[test]
+    #[ignore] // FIXME(#32)
+    fn end_with_duration() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        cmd.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .arg("--since")
+            .arg("10:00")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Started"));
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("end")
+            .arg("--ago")
+            .arg("5min")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("activity"));
+    }
+    #[test]
+    #[ignore] // FIXME(#32)
+    fn end_with_invalid_duration() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        cmd.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Started"));
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("end")
+            .arg("--ago")
+            .arg("5min")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("end activity: "));
+    }
+    #[test]
+    #[ignore] // FIXME(#32)
+    fn end_with_invalid_time() {
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all("[]".as_bytes()).unwrap();
+        cmd.env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("activity")
+            .arg("--since")
+            .arg("10:30")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Started"));
+        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        cmd.env("IXY_LOG", file.path())
+            .arg("end")
+            .arg("--at")
+            .arg("10:00")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("end activity: "));
     }
     #[test]
     #[ignore] // FIXME(#32)

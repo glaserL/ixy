@@ -29,7 +29,12 @@ pub enum Commands {
         #[arg(short, long, value_parser = parse_offsetdatetime)]
         since: Option<OffsetDateTime>,
     },
-    End,
+    End {
+        #[arg(long, value_parser = parse_duration, conflicts_with = "at")]
+        ago: Option<Duration>,
+        #[arg(long, value_parser = parse_offsetdatetime, conflicts_with = "ago")]
+        at: Option<OffsetDateTime>,
+    },
     Did {
         name: String,
 

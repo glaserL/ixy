@@ -19,7 +19,8 @@ jobs:
     - name: Build
       run: cargo build --verbose
     - name: Run tests
-      run: cargo test --verbose
+      run: cargo test --verbose -- --include-ignored
+
   fulltest:
     name: Run tests on all runners
     needs: test
