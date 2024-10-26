@@ -1,11 +1,13 @@
 mod cli;
+use chrono::NaiveDate;
+use polars::{lazy::dsl::DatetimeArgs, prelude::*};
 mod parse;
 mod store;
 use clap::{Command, CommandFactory, Parser};
 use clap_complete::{generate, Generator};
 use cli::{Cli, Commands};
-use std::io;
-use store::{read_content, write_content, Activity, GenericError};
+use std::{env, io};
+use store::{read_content, read_dataframe, write_content, Activity, GenericError};
 
 use time::{Date, Duration, OffsetDateTime};
 
@@ -85,12 +87,134 @@ fn pretty_datetime(a: Option<OffsetDateTime>) -> String {
 
     return format!("{: >2}:{:0>2}", a.hour(), a.minute());
 }
-fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
+
+fn activities_to_df(activities: &Vec<Activity>) -> LazyFrame {
+    let name = Series::new(
+        "name".into(),
+        activities
+            .into_iter()
+            .map(|e| e.name.to_string())
+            .collect::<Vec<_>>(),
+    );
+    let start_day = Series::new(
+        "start_day".into(),
+        activities
+            .into_iter()
+            .map(|e| e.start.date().to_string())
+            .collect::<Vec<_>>(),
+    );
+    let start_time = Series::new(
+        "start_time".into(),
+        activities
+            .into_iter()
+            .map(|e| e.start.time().to_string())
+            .collect::<Vec<_>>(),
+    );
+    let end_day = Series::new(
+        "end_day".into(),
+        activities
+            .into_iter()
+            .map(|e| match e.end {
+                Some(end) => Some(end.date().to_string()),
+                None => None,
+            })
+            .collect::<Vec<_>>(),
+    );
+    let end_time = Series::new(
+        "end_time".into(),
+        activities
+            .into_iter()
+            .map(|e| match e.end {
+                Some(end) => Some(end.time().to_string()),
+                None => None,
+            })
+            .collect::<Vec<_>>(),
+    );
+    let df = df! ("name" => name, "start_day" => start_day, "start_time" => start_time, "end_day" => end_day, "end_time" => end_time).unwrap();
+    df.clone()
+        .lazy()
+        .with_column(col("start_day").cast(DataType::Date))
+        .with_column(col("end_day").cast(DataType::Date))
+        .with_column(
+            col("start_time")
+                .str()
+                .strptime(
+                    DataType::Time,
+                    StrptimeOptions {
+                        format: Some("%H:%M:%S.%f".into()),
+                        ..Default::default()
+                    },
+                    lit("raise"),
+                )
+                .cast(DataType::Int64),
+        )
+        .with_column(
+            col("end_time")
+                .str()
+                .strptime(
+                    DataType::Time,
+                    StrptimeOptions {
+                        format: Some("%H:%M:%S.%f".into()),
+                        ..Default::default()
+                    },
+                    lit("raise"),
+                )
+                .cast(DataType::Int64),
+        )
+}
+
+fn set_column_config() {
+    unsafe {
+        env::set_var("POLARS_FMT_TABLE_FORMATTING", "ASCII_MARKDOWN");
+        env::set_var("POLARS_FMT_TABLE_ROUNDED_CORNERS", "1");
+        env::set_var("POLARS_FMT_TABLE_HIDE_COLUMN_DATA_TYPES", "1");
+        env::set_var("POLARS_FMT_TABLE_HIDE_COLUMN_NAMES", "0");
+        env::set_var("POLARS_FMT_TABLE_CELL_ALIGNMENT", "RIGHT");
+        env::set_var("POLARS_FMT_TABLE_HIDE_DATAFRAME_SHAPE_INFORMATION", "1");
+    }
+}
+trait Rowable {
+    fn iter_rows(&self);
+}
+impl Rowable for LazyFrame {
+    fn iter_rows(&self, columns: &Vec<&str>) {
+        self.into_struct()
+    }
+}
+
+fn print_log_sum(activities: &Vec<Activity>, when: Option<Date>) {
+    let df = activities_to_df(activities);
+    let result = match when {
+        Some(when) => df.filter(
+            col("start_day").eq(lit(NaiveDate::from_ymd_opt(
+                when.year(),
+                u8::from(when.month()).into(),
+                when.day().into(),
+            )
+            .unwrap())),
+        ),
+        None => df,
+    }
+    .select([
+        col("name"),
+        (col("end_time") - (col("start_time"))).alias("duration"),
+    ])
+    .group_by(["name"])
+    .agg([col("duration").sum().cast(DataType::Time).alias("sum")])
+    .collect()
+    .unwrap().into_struct("struct");
+    
+   
+    println!("{:}", result);
+}
+fn print_log(activities: &Vec<Activity>, when: Option<Date>, sum: bool) {
     match when {
         Some(when) => println!("Activities on {}", when),
         None => (),
     }
-    if when.is_some() {}
+    if sum {
+        print_log_sum(activities, when)
+    }
     for ele in activities {
         match when {
             Some(when) => {
@@ -103,12 +227,15 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
                     )
                 }
             }
-            None => println!(
-                "{:} | {:}-{:}",
-                ele,
-                pretty_datetime(Some(ele.start)),
-                pretty_datetime(ele.end)
-            ),
+            None => {
+                println!(
+                    "{:} | {:}-{:}",
+                    ele,
+                    pretty_datetime(Some(ele.start)),
+                    pretty_datetime(ele.end)
+                );
+                println!("{:}", ele.start);
+            }
         }
     }
 }
@@ -118,6 +245,7 @@ fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
 }
 
 fn main() -> Result<(), GenericError> {
+    set_column_config();
     let cli = Cli::parse();
 
     let mut content = match read_content() {
@@ -137,7 +265,7 @@ fn main() -> Result<(), GenericError> {
         Some(Commands::Do { name, since }) => {
             start(content.as_mut(), name.to_string(), *since, None, None)
         }
-        Some(Commands::Log { when, .. }) => print_log(&content, *when),
+        Some(Commands::Log { when, sum }) => print_log(&content, *when, *sum),
         Some(Commands::End { ago, at }) => end(content.as_mut(), *ago, *at),
         Some(Commands::Did {
             name,

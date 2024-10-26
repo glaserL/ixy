@@ -1,3 +1,4 @@
+use polars::frame::DataFrame;
 use serde::{Deserialize, Serialize};
 use std::error;
 use std::io::Write;
@@ -209,6 +210,14 @@ pub fn read_content() -> Result<Vec<Activity>, GenericError> {
     let result = read_content_inner(&configpath());
 
     return result;
+}
+pub fn read_dataframe() -> DataFrame {
+    use polars::prelude::*;
+
+    let mut file = std::fs::File::open(&configpath()).unwrap();
+    JsonReader::new(&mut file)
+        .finish()
+        .unwrap()
 }
 
 #[cfg(test)]

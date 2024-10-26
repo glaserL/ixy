@@ -15,6 +15,11 @@ time = { version = "0.3.36", features = [
     "local-offset",
 ] }
 regex = "1.11.0"
+polars = { version="0.43.1", features=["dtype-decimal",
+"dtype-time",
+  "dtype-duration", "dtype-u8",
+  "list_any_all","timezones","list_eval","dtype-date", "json", "lazy",  "regex", "strings"] }
+chrono = "0.4.38"
 
 [dev-dependencies]
 tempfile = "3.13"
