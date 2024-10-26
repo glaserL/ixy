@@ -83,8 +83,7 @@ fn end(
             Err(err) => Err(err),
         }
     } else {
-        println!("Currently not working on anything.");
-        Ok(())
+        Err(ActivityError::NoCurrentlyRunningActivity)
     }
 }
 
@@ -124,6 +123,22 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
     }
 }
 
+fn abort(activities: &mut Vec<Activity>) -> Result<(), ActivityError> {
+    let last = activities.last();
+    match last {
+        Some(last) if last.end.is_some() => Err(ActivityError::NoCurrentlyRunningActivity),
+        Some(_) => {
+            let aborted = activities.pop();
+            println!(
+                "Aborted {:}",
+                aborted.expect("I just matched the last activity and now its gone.")
+            );
+            Ok(())
+        }
+        None => Err(ActivityError::NoCurrentlyRunningActivity),
+    }
+}
+
 fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
     generate(gen, cmd, cmd.get_name().to_string(), &mut io::stdout());
 }
@@ -143,6 +158,9 @@ fn display_error(err: ActivityError) {
             clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
         }
         ActivityError::UnknownParameters => {
+            clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+        }
+        ActivityError::NoCurrentlyRunningActivity => {
             clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
         }
     };
@@ -184,6 +202,7 @@ fn main() -> Result<(), StorageError> {
             end,
             duration,
         }) => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
+        Some(Commands::Abort) => abort(content.as_mut()),
         None => Ok(()),
     };
 
@@ -456,5 +475,91 @@ mod tests {
             .assert()
             .success()
             .stdout(predicate::str::contains("activity"));
+    }
+    #[test]
+    #[ignore] // FIXME(#32)
+    fn abort_removes_the_currently_running() {
+        let mut did = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+
+        file.write_all("[]".as_bytes()).unwrap();
+        did.env("IXY_LOG", file.path())
+            .arg("did")
+            .arg("first")
+            .arg("--from")
+            .arg("00:15")
+            .arg("--until")
+            .arg("00:30")
+            .assert()
+            .success();
+
+        let mut current = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        current
+            .env("IXY_LOG", file.path())
+            .arg("do")
+            .arg("running")
+            .assert()
+            .success();
+        let mut abort = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        abort
+            .env("IXY_LOG", file.path())
+            .arg("abort")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Aborted"))
+            .stdout(predicate::str::contains("running"));
+    }
+    #[test]
+    #[ignore] // FIXME(#32)
+    fn abort_not_running_does_nothing() {
+        let mut did = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+
+        let keepalive = file.reopen().unwrap();
+        println!("keepalive file {:?}", keepalive);
+        file.write_all("[]".as_bytes()).unwrap();
+        let path = file.path();
+        println!("pointerpath {:?}", path);
+
+        did.env("IXY_LOG", path)
+            .arg("did")
+            .arg("first")
+            .arg("--from")
+            .arg("00:15")
+            .arg("--until")
+            .arg("00:30")
+            .assert()
+            .stdout(predicate::str::contains("Started"))
+            .success();
+
+        let mut did = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        did.env("IXY_LOG", path)
+            .arg("did")
+            .arg("last")
+            .arg("--from")
+            .arg("00:35")
+            .arg("--until")
+            .arg("00:40")
+            .assert()
+            .stdout(predicate::str::contains("Started"))
+            .success();
+        let mut did = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        did.env("IXY_LOG", path)
+            .arg("log")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("first"))
+            .stdout(predicate::str::contains("last"));
+        let mut abort = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+
+        abort
+            .env("IXY_LOG", path)
+            .arg("abort")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains(
+                "There is no activity running, currently.",
+            ));
     }
 }
