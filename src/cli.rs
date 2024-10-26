@@ -35,6 +35,7 @@ pub enum Commands {
         #[arg(long, value_parser = parse_offsetdatetime, conflicts_with = "ago")]
         at: Option<OffsetDateTime>,
     },
+    Abort,
     Did {
         name: String,
 

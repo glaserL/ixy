@@ -17,6 +17,8 @@ pub enum ActivityError {
     CouldNotCreate(#[from] IndeterminateOffset),
     #[error("Another activity is currently active: {other}")]
     AnotherActivityIsActive { other: Activity },
+    #[error("There is no activity running, currently.")]
+    NoCurrentlyRunningActivity,
     #[error("Unsupported combination of parameters for new")]
     UnknownParameters,
 }
