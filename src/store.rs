@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::error;
 use std::io::Write;
 use std::ops::Sub;
 use std::{fmt, fs::File};
@@ -143,65 +142,25 @@ pub fn write_content(content: Vec<Activity>) {
     file.write_all(&j).expect("Unable to write file");
 }
 
-#[derive(Debug)]
-pub enum GenericError {
-    IOError(std::io::Error),
-    ParseError(serde_json::Error),
-}
-impl error::Error for GenericError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
-        match *self {
-            GenericError::IOError(ref e) => Some(e),
-            // The cause is the underlying implementation error type. Is implicitly
-            // cast to the trait object `&error::Error`. This works because the
-            // underlying type already implements the `Error` trait.
-            GenericError::ParseError(ref e) => Some(e),
-        }
-    }
-}
-impl fmt::Display for GenericError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "Issue when reading time_sheet data.")
-    }
+#[derive(Error, Debug)]
+pub enum StorageError {
+    #[error(transparent)]
+    IOError(#[from] std::io::Error),
+    #[error(transparent)]
+    ParseError(#[from] serde_json::Error),
 }
 
-impl From<std::io::Error> for GenericError {
-    fn from(e: std::io::Error) -> Self {
-        GenericError::IOError(e)
+fn read_content_inner(path: &str) -> Result<Vec<Activity>, StorageError> {
+    let check = std::fs::exists(path)?;
+    if !check {
+        println!("Initialized empty file at {:}", path);
+        std::fs::write(path, "[]")?;
     }
+    let result = std::fs::read_to_string(path)?;
+    let result: Vec<Activity> = serde_json::from_str(&result)?;
+    return Ok(result);
 }
-
-impl From<serde_json::Error> for GenericError {
-    fn from(e: serde_json::Error) -> Self {
-        GenericError::ParseError(e)
-    }
-}
-fn read_content_inner(path: &str) -> Result<Vec<Activity>, GenericError> {
-    let check = std::fs::exists(path);
-    let _init: Result<(), GenericError> = match check {
-        Ok(check) => {
-            if !check {
-                println!("Created file at {:}", path);
-                std::fs::write(path, "[]").map_err(|err| GenericError::IOError(err))
-            } else {
-                Ok(())
-            }
-        }
-        Err(err) => Err(GenericError::IOError(err)),
-    };
-
-    let result = std::fs::read_to_string(path)
-        .map_err(|err| {
-            println!("{:?}", err);
-            GenericError::IOError(err)
-        })
-        .and_then(|ok: String| {
-            let result = serde_json::from_str(&ok);
-            result.map_err(|err| GenericError::ParseError(err))
-        });
-    return result;
-}
-pub fn read_content() -> Result<Vec<Activity>, GenericError> {
+pub fn read_content() -> Result<Vec<Activity>, StorageError> {
     let result = read_content_inner(&configpath());
 
     return result;
@@ -240,10 +199,10 @@ mod tests {
         assert!(data.is_err(), "Empty file should fail");
         let error = data.err().unwrap();
         match error {
-            GenericError::IOError(_) => {
+            StorageError::IOError(_) => {
                 return Err(String::from("There should be no IO Error here."))
             }
-            GenericError::ParseError(_) => return Ok(()),
+            StorageError::ParseError(_) => return Ok(()),
         }
     }
     #[test]
@@ -268,10 +227,10 @@ mod tests {
         assert!(data.is_err(), "Bad data should fail");
         let error = data.err().unwrap();
         match error {
-            GenericError::IOError(_) => {
+            StorageError::IOError(_) => {
                 return Err(String::from("There should be no IO Error here."))
             }
-            GenericError::ParseError(_) => return Ok(()),
+            StorageError::ParseError(_) => return Ok(()),
         }
     }
 }

@@ -8,7 +8,7 @@ use clap::{
 use clap_complete::{generate, Generator};
 use cli::{Cli, Commands};
 use std::io;
-use store::{read_content, write_content, Activity, ActivityError, GenericError};
+use store::{read_content, write_content, Activity, ActivityError, StorageError};
 
 use time::{Date, Duration, OffsetDateTime};
 
@@ -150,7 +150,7 @@ fn display_error(err: ActivityError) {
     clap_err.print().expect("shoudl print");
 }
 
-fn main() -> Result<(), GenericError> {
+fn main() -> Result<(), StorageError> {
     let cli = Cli::parse();
 
     let mut content = match read_content() {
