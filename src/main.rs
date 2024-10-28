@@ -5,7 +5,7 @@ use clap::{Command, CommandFactory, Parser};
 use clap_complete::{generate, Generator};
 use cli::{Cli, Commands};
 use std::io;
-use store::{read_content, write_content, Activity, GenericError};
+use store::{read_content, write_content, Activity, ActivityError, GenericError};
 
 use time::{Date, Duration, OffsetDateTime};
 
@@ -26,54 +26,62 @@ fn status(activities: &Vec<Activity>) {
         println!("Currently not working on anything.");
     }
 }
-
 fn start(
     activities: &mut Vec<Activity>,
     name: String,
     since: Option<OffsetDateTime>,
     end: Option<OffsetDateTime>,
     duration: Option<Duration>,
-) {
+) -> Result<(), ActivityError> {
     let cur = current(activities);
     let new = Activity::from(name, since, end, duration);
     match new {
         Ok(Activity { end: None, .. }) if cur.is_some() => {
-            println!("Already running {:}!", cur.unwrap())
+            return Err(ActivityError::AnotherActivityIsActive {
+                other: cur
+                    .expect("There was a value here in the line above")
+                    .clone(),
+            })
         }
         Ok(new) => {
             println!("Started {:}", new);
             activities.push(new);
+            Ok(())
         }
-        Err(err) => println!("{:?}", err),
+        Err(err) => Err(err),
     }
 }
 
-fn end(activities: &mut Vec<Activity>, ago: Option<Duration>, at: Option<OffsetDateTime>) {
+fn end(
+    activities: &mut Vec<Activity>,
+    ago: Option<Duration>,
+    at: Option<OffsetDateTime>,
+) -> Result<(), ActivityError> {
     let index = activities.iter().position(|ac| ac.end == None);
     if let Some(index) = index {
         let end_time: Option<OffsetDateTime> = match (ago, at) {
-            (Some(ago), None) => OffsetDateTime::now_local()
-                .and_then(|ok| Ok(ok - ago))
-                .map_err(|err| {
-                    println!("Something went wrong! {:?}", err);
-                    err
-                })
-                .ok(),
+            (Some(ago), None) => {
+                let now = OffsetDateTime::now_local()?;
+                Some(now - ago)
+            }
             (None, Some(at)) => Some(at),
             (None, None) => None,
             _ => None,
         };
-        let _ = match end_time {
+        let result = match end_time {
             Some(end_time) => activities[index].end(end_time),
             None => activities[index].end_now(),
+        };
+        match result {
+            Ok(_) => {
+                println!("Finished! {:}", activities[index]);
+                Ok(())
+            }
+            Err(err) => Err(err),
         }
-        .and_then(|_| {
-            println!("Finished! {:}", activities[index]);
-            Ok(())
-        })
-        .map_err(|err| println!("Couldn't end activity: {:?}", err));
     } else {
         println!("Currently not working on anything.");
+        Ok(())
     }
 }
 
@@ -132,24 +140,32 @@ fn main() -> Result<(), GenericError> {
         print_completions(shell, &mut cmd);
     }
 
-    match &cli.command {
-        Some(Commands::Status) => status(&content),
+    let result = match &cli.command {
+        Some(Commands::Status) => {
+            status(&content);
+            Ok(())
+        }
         Some(Commands::Do { name, since }) => {
             start(content.as_mut(), name.to_string(), *since, None, None)
         }
-        Some(Commands::Log { when, .. }) => print_log(&content, *when),
+        Some(Commands::Log { when, .. }) => {
+            print_log(&content, *when);
+            Ok(())
+        }
         Some(Commands::End { ago, at }) => end(content.as_mut(), *ago, *at),
         Some(Commands::Did {
             name,
             begin,
             end,
             duration,
-        }) => {
-            start(content.as_mut(), name.to_string(), *begin, *end, *duration);
-        }
-        None => {}
+        }) => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
+        None => Ok(()),
+    };
+
+    match result {
+        Ok(_) => write_content(content),
+        Err(_) => {}
     }
-    write_content(content);
     Ok(())
 }
 
