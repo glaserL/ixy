@@ -3,65 +3,60 @@ use std::error;
 use std::io::Write;
 use std::ops::Sub;
 use std::{fmt, fs::File};
+use thiserror::Error;
 use time::error::IndeterminateOffset;
 use time::{Duration, OffsetDateTime, UtcOffset};
 
-pub type ActivityResult<T> = Result<T, ActivityCreationError>;
-
-// Define our error types. These may be customized for our error handling cases.
-// Now we will be able to write our own errors, defer to an underlying error
-// implementation, or do something in between.
-#[derive(Debug, Clone)]
-pub struct ActivityCreationError;
-
-// Generation of an error is completely separate from how it is displayed.
-// There's no need to be concerned about cluttering complex logic with the display style.
-//
-// Note that we don't store any extra info about the errors. This means we can't state
-// which string failed to parse without modifying our types to carry that information.
-impl fmt::Display for ActivityCreationError {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "Invalid combination of Activity data")
-    }
+#[derive(Error, Debug)]
+pub enum ActivityError {
+    #[error("The end time is before the start time. Start: {starttime}, End: {endtime}")]
+    EndtimeBeforeStarttime {
+        endtime: OffsetDateTime,
+        starttime: OffsetDateTime,
+    },
+    #[error("Could not create now with correct UTCOffset")]
+    CouldNotCreate(#[from] IndeterminateOffset),
+    #[error("Another activity is currently active: {other}")]
+    AnotherActivityIsActive { other: Activity },
+    #[error("Unsupported combination of parameters for new")]
+    UnknownParameters,
 }
 
-#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 pub struct Activity {
     pub name: String,
     pub start: OffsetDateTime,
     pub end: Option<OffsetDateTime>,
 }
 
-fn with_local(offset_time: OffsetDateTime) -> Result<OffsetDateTime, ActivityCreationError> {
-    return UtcOffset::current_local_offset()
-        .map(|offset| offset_time.replace_offset(offset))
-        .map_err(|_| ActivityCreationError);
+fn with_local(offset_time: OffsetDateTime) -> Result<OffsetDateTime, ActivityError> {
+    let now = UtcOffset::current_local_offset()?;
+    Ok(offset_time.replace_offset(now))
 }
 
 impl Activity {
-    pub fn end_now(&mut self) -> Result<(), ActivityCreationError> {
-        let now = OffsetDateTime::now_local();
-
-        return now
-            .map_err(|_| ActivityCreationError)
-            .and_then(|end| self.end(end));
+    pub fn end_now(&mut self) -> Result<(), ActivityError> {
+        let now = OffsetDateTime::now_local()?;
+        return self.end(now);
     }
 
-    pub fn end(&mut self, when: OffsetDateTime) -> Result<(), ActivityCreationError> {
-        let when = with_local(when);
-        println!("Trying to end {:?} at {:?}", self, when);
-        if when.as_ref().is_ok_and(|x| *x > self.start) {
-            self.end = Some(when.unwrap());
+    pub fn end(&mut self, when: OffsetDateTime) -> Result<(), ActivityError> {
+        let when = with_local(when)?;
+        if when > self.start {
+            self.end = Some(when);
         } else {
-            return Err(ActivityCreationError);
+            return Err(ActivityError::EndtimeBeforeStarttime {
+                endtime: when,
+                starttime: self.start,
+            });
         }
         Ok(())
     }
-    pub fn new(name: String) -> std::result::Result<Activity, IndeterminateOffset> {
-        let now = OffsetDateTime::now_local();
-        now.map(|r| Activity {
+    pub fn new(name: String) -> Result<Activity, ActivityError> {
+        let now = OffsetDateTime::now_local()?;
+        Ok(Activity {
             name,
-            start: r,
+            start: now,
             end: None,
         })
     }
@@ -70,7 +65,7 @@ impl Activity {
         start: Option<OffsetDateTime>,
         end: Option<OffsetDateTime>,
         duration: Option<Duration>,
-    ) -> ActivityResult<Activity> {
+    ) -> Result<Activity, ActivityError> {
         let new = Activity::new(name);
 
         let new = match (new, start, end, duration) {
@@ -99,7 +94,7 @@ impl Activity {
                     return new;
                 });
             }
-            _ => Err(ActivityCreationError),
+            _ => Err(ActivityError::UnknownParameters),
         };
         return new;
     }
