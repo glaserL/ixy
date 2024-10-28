@@ -57,7 +57,7 @@ jobs:
           name: ${{ github.ref }}
           token: ${{ secrets.ACTION_TOKEN }}
           draft: true
-          files: release/*.tar.gz
+          files: release/*
         
 
 
