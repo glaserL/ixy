@@ -77,10 +77,10 @@ impl Activity {
                 });
             }
             (Ok(mut new), Some(start), Some(end), None) => {
-                let start = with_local(start);
-                let end = with_local(end);
-                new.end(end.unwrap())?;
-                new.start = start.unwrap();
+                let start = with_local(start)?;
+                new.start = start;
+                let end = with_local(end)?;
+                new.end(end)?;
                 return Ok(new);
             }
             (Ok(mut new), None, None, Some(duration)) => {
@@ -89,10 +89,11 @@ impl Activity {
                 return Ok(new);
             }
             (Ok(mut new), Some(start), None, Some(duration)) => {
-                return with_local(start + duration).map(|local| {
-                    new.end(local).unwrap();
-                    return new;
-                });
+                let start = with_local(start)?;
+                new.start = start;
+                let end_time = with_local(start)? + duration;
+                new.end(end_time)?;
+                return Ok(new);
             }
             _ => Err(ActivityError::UnknownParameters),
         };

@@ -1,7 +1,10 @@
 mod cli;
 mod parse;
 mod store;
-use clap::{Command, CommandFactory, Parser};
+use clap::{
+    error::{ContextKind, ContextValue, ErrorKind},
+    Command, CommandFactory, Parser,
+};
 use clap_complete::{generate, Generator};
 use cli::{Cli, Commands};
 use std::io;
@@ -125,6 +128,28 @@ fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
     generate(gen, cmd, cmd.get_name().to_string(), &mut io::stdout());
 }
 
+fn display_error(err: ActivityError) {
+    let cmd = Cli::command();
+    let mut clap_err = clap::Error::new(ErrorKind::ValueValidation).with_cmd(&cmd);
+    println!("{:}", err);
+    match err {
+        ActivityError::EndtimeBeforeStarttime { .. } => {
+            clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+        }
+        ActivityError::CouldNotCreate(_) => {
+            clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+        }
+        ActivityError::AnotherActivityIsActive { .. } => {
+            clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+        }
+        ActivityError::UnknownParameters => {
+            clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+        }
+    };
+
+    clap_err.print().expect("shoudl print");
+}
+
 fn main() -> Result<(), GenericError> {
     let cli = Cli::parse();
 
@@ -164,7 +189,7 @@ fn main() -> Result<(), GenericError> {
 
     match result {
         Ok(_) => write_content(content),
-        Err(_) => {}
+        Err(err) => display_error(err),
     }
     Ok(())
 }
@@ -276,7 +301,9 @@ mod tests {
             .arg("5min")
             .assert()
             .success()
-            .stdout(predicate::str::contains("end activity: "));
+            .stdout(predicate::str::contains(
+                "The end time is before the start time",
+            ));
     }
     #[test]
     #[ignore] // FIXME(#32)
@@ -300,7 +327,9 @@ mod tests {
             .arg("10:00")
             .assert()
             .success()
-            .stdout(predicate::str::contains("end activity: "));
+            .stdout(predicate::str::contains(
+                "The end time is before the start time",
+            ));
     }
     #[test]
     #[ignore] // FIXME(#32)
@@ -349,7 +378,9 @@ mod tests {
             .arg("will_fail")
             .assert()
             .success()
-            .stdout(predicate::str::contains("Already running"));
+            .stdout(predicate::str::contains(
+                "Another activity is currently active:",
+            ));
     }
     #[test]
     #[ignore] // FIXME(#32)
@@ -391,12 +422,12 @@ mod tests {
             .arg("--until")
             .arg("16:00")
             .assert()
-            .success();
+            .success()
+            .stdout(predicate::str::contains("Started"));
         let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
 
         cmd.env("IXY_LOG", file.path())
             .arg("log")
-            .arg("today")
             .assert()
             .success()
             .stdout(predicate::str::contains("activity"));
@@ -415,7 +446,8 @@ mod tests {
             .arg("--for")
             .arg("3h")
             .assert()
-            .success();
+            .success()
+            .stdout(predicate::str::contains("Started"));
         let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
 
         cmd.env("IXY_LOG", file.path())
