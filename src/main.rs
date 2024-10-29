@@ -12,6 +12,8 @@ use store::{read_content, write_content, Activity, ActivityError, StorageError};
 
 use time::{Date, Duration, OffsetDateTime};
 
+use crate::store::fmt_duration;
+
 fn current(activities: &Vec<Activity>) -> Option<&Activity> {
     let index = activities.iter().position(|ac| ac.end == None);
     if let Some(index) = index {
@@ -96,30 +98,40 @@ fn pretty_datetime(a: Option<OffsetDateTime>) -> String {
 
     return format!("{: >2}:{:0>2}", a.hour(), a.minute());
 }
+
+fn color_str(value: &str, color: &str) -> String {
+    format!("\x1B[{:}m{:}\x1B[0m", color, value)
+}
+
+fn bold(value: &str) -> String {
+    color_str(value, "1")
+}
+fn fmt_activity(a: &Activity) -> String {
+    let dur = fmt_duration(Activity::duration(a));
+    let dur = bold(&dur);
+    let start = pretty_datetime(Some(a.start));
+    let end = if a.end.is_some() {
+        pretty_datetime(a.end)
+    } else {
+        String::from(" now ")
+    };
+
+    format!("{start}-{end} | {dur:>15} | {:}", a.name)
+}
+
 fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
     match when {
         Some(when) => println!("Activities on {}", when),
         None => (),
     }
-    if when.is_some() {}
     for ele in activities {
         match when {
             Some(when) => {
                 if ele.start.date() == when {
-                    println!(
-                        "{:} | {:}-{:}",
-                        ele,
-                        pretty_datetime(Some(ele.start)),
-                        pretty_datetime(ele.end)
-                    )
+                    println!("{:}", fmt_activity(ele))
                 }
             }
-            None => println!(
-                "{:} | {:}-{:}",
-                ele,
-                pretty_datetime(Some(ele.start)),
-                pretty_datetime(ele.end)
-            ),
+            None => println!("{:}", fmt_activity(ele)),
         }
     }
 }
