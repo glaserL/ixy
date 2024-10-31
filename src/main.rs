@@ -7,7 +7,7 @@ use clap::{
 };
 use clap_complete::{generate, Generator};
 use cli::{Cli, Commands};
-use std::io;
+use std::{collections::HashSet, io, usize};
 use store::{read_content, write_content, Activity, ActivityError, StorageError};
 
 use time::{Date, Duration, OffsetDateTime};
@@ -21,6 +21,28 @@ fn current(activities: &Vec<Activity>) -> Option<&Activity> {
     } else {
         return None;
     }
+}
+
+fn sum_activity_durations_when(activities: &Vec<Activity>, when: Date, name: &str) -> Duration {
+    activities
+        .iter()
+        .filter(move |a| a.start.date() == when)
+        .filter(|a| a.name == name)
+        .map(|a| Activity::duration(a))
+        .into_iter()
+        .sum()
+}
+fn todays_activity_names(activities: &Vec<Activity>) -> HashSet<String> {
+    let today = OffsetDateTime::now_utc().date();
+    activity_names_on_day(activities, today)
+}
+fn activity_names_on_day(activities: &Vec<Activity>, when: Date) -> HashSet<String> {
+    activities
+        .iter()
+        .filter(move |a| a.start.date() == when)
+        .map(|a| a.name.clone())
+        .into_iter()
+        .collect::<HashSet<_>>()
 }
 
 fn status(activities: &Vec<Activity>) {
@@ -116,7 +138,60 @@ fn fmt_activity(a: &Activity) -> String {
         String::from(" now ")
     };
 
-    format!("{start}-{end} | {dur:>15} | {:}", a.name)
+    format!("{start}-{end} | {dur:>17} | {:}", a.name)
+}
+
+fn today() -> Date {
+    OffsetDateTime::now_utc().date()
+}
+
+fn amount_width(dur: Duration) -> usize {
+    let width: usize = (dur.whole_minutes() / 15)
+        .try_into()
+        .expect("You took longer than 18446744073709551615*15 minutes for that task?!");
+    return width;
+}
+
+fn block_view(dur: Duration, max_width: usize) -> String {
+    let block_char = "▬";
+
+    let width = amount_width(dur);
+    let bar = block_char.repeat(width);
+    format!("{bar:<max_width$}")
+}
+
+fn print_summary(activities: &Vec<Activity>, when: Option<Date>) {
+    let when = match when {
+        Some(date) => date,
+        None => today(),
+    };
+    println!("\nSummary for {:}", bold(&format!("{when}")));
+    println!("-------------------------------------------");
+    let activity_names = activity_names_on_day(activities, when);
+    let align_left = activity_names.iter().max_by_key(|n| n.len());
+    let align_left = match align_left {
+        Some(align_left) => align_left.len(),
+        None => 0,
+    };
+    let max_bar_width = activity_names
+        .iter()
+        .map(|name| sum_activity_durations_when(activities, when, &name))
+        .map(amount_width)
+        .max();
+    let max_bar_width = match max_bar_width {
+        Some(max_bar_width) => max_bar_width,
+        None => 0,
+    };
+
+    for name in activity_names {
+        let duration = sum_activity_durations_when(activities, when, &name);
+        let name = format!("{name:>width$}", width = align_left);
+        println!(
+            "{name} | {:} | {:}",
+            block_view(duration, max_bar_width),
+            fmt_duration(duration),
+        )
+    }
 }
 
 fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
@@ -134,6 +209,7 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
             None => println!("{:}", fmt_activity(ele)),
         }
     }
+    print_summary(activities, when);
 }
 
 fn print_completions<G: Generator>(gen: G, cmd: &mut Command) {
@@ -183,7 +259,7 @@ fn main() -> Result<(), StorageError> {
             Ok(())
         }
         Some(Commands::Do { name, since }) => {
-            start(content.as_mut(), name.to_string(), *since, None, None)
+            start(&mut content, name.to_string(), *since, None, None)
         }
         Some(Commands::Log { when, .. }) => {
             print_log(&content, *when);
@@ -212,6 +288,9 @@ mod tests {
     use predicates::{boolean::PredicateBooleanExt, prelude::predicate};
     use std::io::Write;
     use tempfile::NamedTempFile;
+    use time::Duration;
+
+    use crate::block_view;
 
     const SINGLE_ACTIVITY_LIST: &str =
         "[{\"name\":\"break\",\"start\":[2024,289,16,28,13,42928000,2,0,0],\"end\":null}]";
@@ -468,5 +547,10 @@ mod tests {
             .assert()
             .success()
             .stdout(predicate::str::contains("activity"));
+    }
+    #[test]
+    fn bar_plot_below_15min() {
+        let dur = Duration::minutes(5);
+        assert_eq!(block_view(dur, 0).len(), 0)
     }
 }
