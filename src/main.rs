@@ -154,7 +154,7 @@ mod tests {
     fn add_activity_with_begin_in_future() {
         let runner = TestRunner::new();
         let now = get_unsound_now() + Duration::new(60 * 5, 0);
-        let five_minutes_from_now = format!("{:}:{:}", now.hour(), now.minute());
+        let five_minutes_from_now = format!("{:}:{:0>2}", now.hour(), now.minute());
         runner
             .start("activity", Some(&five_minutes_from_now))
             .unwrap()
