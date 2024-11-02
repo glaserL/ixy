@@ -1,0 +1,37 @@
+use std::fmt;
+use std::ops::Sub;
+use time::OffsetDateTime;
+
+use crate::core::Activity;
+
+pub fn pretty_datetime(a: Option<OffsetDateTime>) -> String {
+    if a.is_none() {
+        return String::from("..");
+    }
+    let a = a.unwrap();
+
+    return format!("{: >2}:{:0>2}", a.hour(), a.minute());
+}
+impl fmt::Display for Activity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let duration = match self.end {
+            Some(end) => end.sub(self.start),
+            None => OffsetDateTime::now_utc().sub(self.start),
+        };
+        let duration_fmt = fmt_duration(duration);
+        write!(f, "{: >11} | {}", duration_fmt, self.name)
+    }
+}
+fn fmt_duration(d: time::Duration) -> String {
+    let hours = d.whole_hours();
+    let minutes = d.whole_minutes() - hours * 60;
+    let seconds = d.whole_seconds() - minutes * 60 - hours * 60 * 60;
+    let duration_fmt = if hours > 0 {
+        format!("{}h{}m{}s", hours, minutes, seconds)
+    } else if minutes > 0 {
+        format!("{}m{}s", minutes, seconds)
+    } else {
+        format!("{}s", seconds)
+    };
+    return duration_fmt;
+}
