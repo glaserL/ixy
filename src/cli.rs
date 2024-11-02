@@ -31,6 +31,9 @@ pub mod err {
             ActivityError::NoCurrentlyRunningActivity => {
                 clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
             }
+            ActivityError::StarttimeInFuture { .. } => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
         };
         return clap_err;
     }
