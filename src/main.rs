@@ -23,7 +23,10 @@ fn main() -> Result<(), IxyError> {
 
     let result = match command {
         Some(command) => actions::run(command),
-        None => todo!(),
+        None => {
+            Cli::command().print_help().expect("Could not print help");
+            return Ok(());
+        }
     };
 
     let _ = match result {
