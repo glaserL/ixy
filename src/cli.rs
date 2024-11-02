@@ -1,61 +1,71 @@
-use crate::parse::{parse_date, parse_duration, parse_offsetdatetime};
-use clap::{Parser, Subcommand};
-use clap_complete::Shell;
-use time::{Date, Duration, OffsetDateTime};
+pub mod commands;
+pub mod format;
+mod parse;
 
-#[derive(Parser)]
-#[command(version, about, long_about = None)]
-#[command(args_conflicts_with_subcommands = true)]
-pub struct Cli {
-    // Generates the completion code for the provided shell.
-    #[arg(long = "generate", value_enum)]
-    pub shell: Option<Shell>,
-    #[command(subcommand)]
-    pub command: Option<Commands>,
-}
+pub mod err {
+    use clap::{
+        error::{ContextKind, ContextValue, ErrorKind},
+        CommandFactory,
+    };
 
-#[derive(Subcommand)]
-pub enum Commands {
-    Status,
-    Log {
-        #[arg(value_parser = parse_date)]
-        when: Option<Date>,
-        #[arg(short, long)]
-        sum: bool,
-    },
-    Do {
-        name: String,
+    use crate::{actions::IxyError, core::ActivityError, io::StorageError};
 
-        #[arg(short, long, value_parser = parse_offsetdatetime)]
-        since: Option<OffsetDateTime>,
-    },
-    End {
-        #[arg(long, value_parser = parse_duration, conflicts_with = "at")]
-        ago: Option<Duration>,
-        #[arg(long, value_parser = parse_offsetdatetime, conflicts_with = "ago")]
-        at: Option<OffsetDateTime>,
-    },
-    Abort,
-    Did {
-        name: String,
+    use super::commands::Cli;
 
-        #[arg(short, long="from", value_parser = parse_offsetdatetime)]
-        begin: Option<OffsetDateTime>,
+    fn handle_acitivity_error(err: ActivityError) -> clap::error::Error {
+        let cmd = Cli::command();
+        let mut clap_err = clap::Error::new(ErrorKind::ValueValidation).with_cmd(&cmd);
+        match err {
+            ActivityError::EndtimeBeforeStarttime { .. } => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+            ActivityError::CouldNotCreate(_) => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+            ActivityError::AnotherActivityIsActive { .. } => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+            ActivityError::UnknownParameters => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+            ActivityError::NoCurrentlyRunningActivity => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+        };
+        return clap_err;
+    }
 
-        #[arg(short, long="until", value_parser = parse_offsetdatetime, conflicts_with = "duration")]
-        end: Option<OffsetDateTime>,
+    pub fn display_error(err: IxyError) -> clap::error::Error {
+        println!("{:}", err);
+        match err {
+            IxyError::StorageError(err) => handle_storage_error(err),
+            IxyError::ActivityError(err) => handle_acitivity_error(err),
+        }
+    }
 
-        #[arg(short, long="for", value_parser = parse_duration, conflicts_with = "end")]
-        duration: Option<Duration>,
-    },
+    fn handle_storage_error(err: StorageError) -> clap::error::Error {
+        let cmd = Cli::command();
+        let mut clap_err = clap::Error::new(ErrorKind::ValueValidation).with_cmd(&cmd);
+        match err {
+            StorageError::IOError(err) => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+
+            StorageError::ParseError(err) => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+        };
+        return clap_err;
+    }
 }
 #[cfg(test)]
 mod tests {
-    use crate::cli::Cli;
     use assert_cmd::Command;
     use clap::CommandFactory;
     use predicates::prelude::predicate;
     use tempfile::NamedTempFile;
+
+    use super::commands::Cli;
 
     #[test]
     fn verify_the_cli() {
