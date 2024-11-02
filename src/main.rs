@@ -35,29 +35,23 @@ fn main() -> Result<(), IxyError> {
 
 #[cfg(test)]
 mod tests {
-    use assert_cmd::{
-        assert::Assert,
-        cargo::{CargoError, CommandCargoExt},
-        Command,
-    };
+    use assert_cmd::{assert::Assert, cargo::CargoError, Command};
     use predicates::{boolean::PredicateBooleanExt, prelude::predicate};
-    use std::{borrow::Cow, io::Write};
+    use std::io::Write;
     use tempfile::NamedTempFile;
+    use time::util::local_offset::set_soundness;
+    use time::util::local_offset::Soundness;
     use time::{Duration, OffsetDateTime};
 
     const SINGLE_ACTIVITY_LIST: &str =
         "[{\"name\":\"break\",\"start\":[2024,289,16,28,13,42928000,2,0,0],\"end\":null}]";
 
-    use std::sync::{Mutex, OnceLock};
-
-    fn utility_with_global_mutex<F, R>(f: F) -> R
-    where
-        F: FnOnce() -> R,
-    {
-        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-        let lock = LOCK.get_or_init(|| Mutex::new(()));
-        let _guard = lock.lock().unwrap();
-        f()
+    fn get_unsound_now() -> OffsetDateTime {
+        unsafe {
+            set_soundness(Soundness::Unsound);
+        }
+        let local = OffsetDateTime::now_local();
+        local.expect("Something is completely broken")
     }
 
     struct TestRunner {
@@ -156,9 +150,7 @@ mod tests {
     #[ignore] // FIXME(#32)
     fn add_activity_with_begin_in_future() {
         let runner = TestRunner::new();
-        let now = utility_with_global_mutex(|| {
-            OffsetDateTime::now_local().unwrap() + Duration::new(60 * 5, 0)
-        });
+        let now = get_unsound_now() + Duration::new(60 * 5, 0);
         let five_minutes_from_now = format!("{:}:{:}", now.hour(), now.minute());
         runner
             .start("activity", Some(&five_minutes_from_now))

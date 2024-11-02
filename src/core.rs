@@ -16,6 +16,11 @@ pub enum ActivityError {
     AnotherActivityIsActive { other: Activity },
     #[error("There is no activity running, currently.")]
     NoCurrentlyRunningActivity,
+    #[error("Can not start activity in the future. Start: {starttime}, Now: {now}")]
+    StarttimeInFuture {
+        now: OffsetDateTime,
+        starttime: OffsetDateTime,
+    },
     #[error("Unsupported combination of parameters for new")]
     UnknownParameters,
 }
@@ -69,10 +74,16 @@ impl Activity {
         let new = match (new, start, end, duration) {
             (Ok(new), None, None, None) => Ok(new),
             (Ok(mut new), Some(start), None, None) => {
-                return with_local(start).map(|local| {
-                    new.start = local;
-                    return new;
-                });
+                let now = OffsetDateTime::now_local()?;
+                let start = with_local(start)?;
+                if start > now {
+                    return Err(ActivityError::StarttimeInFuture {
+                        now,
+                        starttime: start,
+                    });
+                };
+                new.start = start;
+                return Ok(new);
             }
             (Ok(mut new), Some(start), Some(end), None) => {
                 let start = with_local(start)?;
