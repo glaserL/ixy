@@ -1,6 +1,6 @@
 [package]
 name = "I"
-version = "0.1.14"
+version = "0.2.0"
 edition = "2021"
 description = "A simple and fast CLI to track time spent x'ing y."
 license-file = "LICENSE"
