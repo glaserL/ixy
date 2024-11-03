@@ -1,9 +1,27 @@
 use std::fmt;
-use std::ops::Sub;
 use time::OffsetDateTime;
 
 use crate::core::Activity;
 
+fn color_str(value: &str, color: &str) -> String {
+    format!("\x1B[{:}m{:}\x1B[0m", color, value)
+}
+
+pub fn bold(value: &str) -> String {
+    color_str(value, "1")
+}
+pub fn fmt_activity(a: &Activity) -> String {
+    let dur = fmt_duration(Activity::duration(a));
+    let dur = bold(&dur);
+    let start = pretty_datetime(Some(a.start));
+    let end = if a.end.is_some() {
+        pretty_datetime(a.end)
+    } else {
+        String::from(" now ")
+    };
+
+    format!("{start}-{end} | {dur:>17} | {:}", a.name)
+}
 pub fn pretty_datetime(a: Option<OffsetDateTime>) -> String {
     if a.is_none() {
         return String::from("..");

@@ -63,6 +63,13 @@ impl Activity {
             end: None,
         })
     }
+    pub fn duration(&self) -> time::Duration {
+        let duration = match self.end {
+            Some(end) => end - self.start,
+            None => OffsetDateTime::now_utc() - self.start,
+        };
+        return duration;
+    }
     pub fn from(
         name: String,
         start: Option<OffsetDateTime>,
