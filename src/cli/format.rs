@@ -14,24 +14,25 @@ pub fn pretty_datetime(a: Option<OffsetDateTime>) -> String {
 }
 impl fmt::Display for Activity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let duration = match self.end {
-            Some(end) => end.sub(self.start),
-            None => OffsetDateTime::now_utc().sub(self.start),
-        };
-        let duration_fmt = fmt_duration(duration);
+        let duration_fmt = fmt_duration(self.duration());
         write!(f, "{: >11} | {}", duration_fmt, self.name)
     }
 }
-fn fmt_duration(d: time::Duration) -> String {
+pub fn fmt_duration(d: time::Duration) -> String {
     let hours = d.whole_hours();
     let minutes = d.whole_minutes() - hours * 60;
     let seconds = d.whole_seconds() - minutes * 60 - hours * 60 * 60;
-    let duration_fmt = if hours > 0 {
+    let duration_fmt = if hours > 0 && seconds == 0 {
+        format!("{}h{}m", hours, minutes)
+    } else if hours > 0 {
         format!("{}h{}m{}s", hours, minutes, seconds)
+    } else if minutes > 0 && seconds == 0 {
+        format!("{}m", minutes)
     } else if minutes > 0 {
         format!("{}m{}s", minutes, seconds)
     } else {
-        format!("{}s", seconds)
+        format!("<1m")
     };
+
     return duration_fmt;
 }
