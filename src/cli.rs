@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod format;
 mod parse;
+pub mod views;
 
 pub mod err {
     use clap::{

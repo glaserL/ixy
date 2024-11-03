@@ -1,5 +1,6 @@
 use crate::cli::commands::Commands;
-use crate::cli::format;
+use crate::cli::format::fmt_activity;
+use crate::cli::views;
 use crate::core::{Activity, ActivityError};
 use crate::io::{read_content, write_content, StorageError};
 use thiserror::Error;
@@ -17,7 +18,7 @@ fn current(activities: &Vec<Activity>) -> Option<&Activity> {
 fn status(activities: &Vec<Activity>) {
     let index = activities.iter().position(|ac| ac.end == None);
     if let Some(index) = index {
-        println!("Running: {}", activities[index]);
+        views::current_activity(activities, index);
     } else {
         println!("Currently not working on anything.");
     }
@@ -90,20 +91,10 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
         match when {
             Some(when) => {
                 if ele.start.date() == when {
-                    println!(
-                        "{:} | {:}-{:}",
-                        ele,
-                        format::pretty_datetime(Some(ele.start)),
-                        format::pretty_datetime(ele.end)
-                    )
+                    println!("{:}", fmt_activity(ele))
                 }
             }
-            None => println!(
-                "{:} | {:}-{:}",
-                ele,
-                format::pretty_datetime(Some(ele.start)),
-                format::pretty_datetime(ele.end)
-            ),
+            None => println!("{:}", fmt_activity(ele)),
         }
     }
 }
