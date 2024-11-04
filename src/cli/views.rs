@@ -9,8 +9,6 @@ struct ActivityTotal {
     duration: Duration,
 }
 
-fn today() -> Date {
-    OffsetDateTime::now_utc().date()
 }
 fn sum_activity_durations_when(
     activities: &Vec<Activity>,

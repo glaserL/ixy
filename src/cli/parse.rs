@@ -1,39 +1,43 @@
+use thiserror::Error;
 use time::{macros::format_description, Date, Duration, OffsetDateTime, Time};
 
 use regex::Regex;
 
+use crate::core::today;
+
 const REGEX: &str =
     r"^((?<h>\d+)(h|hour|hours))?((?<m>\d+)(m|min|minutes))?((?<s>\d+)(s|sec|second|seconds))?$";
-type Result<T> = std::result::Result<T, TimeArgumentParseError>;
 
-// Define our error types. These may be customized for our error handling cases.
-// Now we will be able to write our own errors, defer to an underlying error
-// implementation, or do something in between.
-#[derive(Debug, Clone, PartialEq)]
-struct TimeArgumentParseError;
+#[derive(Error, Debug, PartialEq)]
+pub enum TimeArgumentParseError {
+    #[error(transparent)]
+    ParseFromDescription(#[from] time::error::ParseFromDescription),
+    #[error(transparent)]
+    ParseIntError(#[from] std::num::ParseIntError),
+    #[error(transparent)]
+    Parse(#[from] time::error::Parse),
+    #[error("Could not parse duration from {duration}")]
+    InvalidDuration { duration: String },
+}
 
-fn extract_unit(arg: &str, to_duration: fn(i64) -> time::Duration) -> Result<Duration> {
+fn extract_unit(
+    arg: &str,
+    to_duration: fn(i64) -> Duration,
+) -> Result<Duration, TimeArgumentParseError> {
     if arg.len() == 0 {
         return Ok(to_duration(0));
     }
-    let parsed = arg.parse::<i64>();
-    let parsed = match parsed {
-        Ok(parsed) => Ok(parsed),
-        Err(_) => Err(TimeArgumentParseError),
-    };
-
-    let unit = match parsed {
-        Ok(parsed) => Ok(to_duration(parsed)),
-
-        Err(_) => Err(TimeArgumentParseError),
-    };
-    return unit;
+    let parsed = arg.parse::<i64>()?;
+    return Ok(to_duration(parsed));
 }
-fn _parse_duration(arg: &str) -> Result<Duration> {
+pub fn parse_duration(arg: &str) -> Result<Duration, TimeArgumentParseError> {
     let re = Regex::new(REGEX).unwrap();
     let Some(caps) = re.captures(arg) else {
-        return Err(TimeArgumentParseError);
+        return Err(TimeArgumentParseError::InvalidDuration {
+            duration: arg.to_string(),
+        });
     };
+
     let hours = extract_unit(&caps.name("h").map_or("", |m| m.as_str()), Duration::hours);
     let minutes = extract_unit(
         &caps.name("m").map_or("", |m| m.as_str()),
@@ -45,65 +49,38 @@ fn _parse_duration(arg: &str) -> Result<Duration> {
     );
     match (hours, minutes, seconds) {
         (Ok(h), Ok(m), Ok(s)) => Ok(h + m + s),
-        _ => Err(TimeArgumentParseError),
+        _ => Err(TimeArgumentParseError::InvalidDuration {
+            duration: arg.to_string(),
+        }),
     }
 }
-pub fn parse_duration(arg: &str) -> std::result::Result<Duration, String> {
-    let result = match _parse_duration(arg) {
-        Ok(result) => Ok(result),
-        Err(_) => Err(format!("{} does not match supported syntax!", arg)),
-    };
-    return result;
-}
 
-pub fn parse_offsetdatetime(arg: &str) -> std::result::Result<OffsetDateTime, String> {
+pub fn parse_offsetdatetime(arg: &str) -> Result<OffsetDateTime, TimeArgumentParseError> {
     let my_format = format_description!("[hour padding:None]:[minute]");
-    let time = Time::parse(arg, &my_format);
-    match time {
-        Ok(time) => {
-            let result = OffsetDateTime::now_utc();
-            let result = result.replace_time(time);
-            return Ok(result);
-        }
-        Err(_) => Err(format!(
-            "{} does not match supported syntax! Try : {:?}",
-            arg, my_format
-        )),
-    }
+    let time = Time::parse(arg, &my_format)?;
+    let today = OffsetDateTime::now_utc();
+    Ok(today.replace_time(time))
 }
 
-pub fn parse_date(arg: &str) -> std::result::Result<time::Date, String> {
-    let my_format = format_description!("[day].[month].[year]");
+pub fn parse_date(arg: &str) -> Result<Date, TimeArgumentParseError> {
+    let my_format = format_description!(version = 2, "[day].[month][optional [.[year]]]");
     let arg = arg.to_lowercase();
     if arg.contains("today") {
-        let today = OffsetDateTime::now_utc();
-        return Ok(today.date());
+        return Ok(today());
     }
     if arg.contains("yesterday") {
-        let today = OffsetDateTime::now_utc();
-        let yesterday = today.date().previous_day();
-        let result = yesterday.ok_or(format!(
-            "{} does not match supported syntax! Try today|yesterday|DD.MM(.YYYY)",
-            arg
-        ));
-        return result;
+        let today = today();
+        return Ok(today.previous_day().expect("Was the big bang today?"));
     }
-    let date = Date::parse(&arg, &my_format);
-    match date {
-        Ok(date) => {
-            return Ok(date);
-        }
-        Err(_) => Err(format!(
-            "{} does not match supported syntax! Try today|yesterday|DD-MM(-YYYY)",
-            arg
-        )),
-    }
+    let parsed = Date::parse(&arg, &my_format)?;
+    return Ok(parsed);
 }
 
 #[cfg(test)]
 mod tests {
 
-    use time::macros::time;
+    use time::macros::{date, time};
+    use time::OffsetDateTime;
 
     use super::*;
 
@@ -152,8 +129,29 @@ mod tests {
         assert_eq!(result.unwrap().time(), time!(19:30));
     }
     #[test]
-    fn empty_fails() -> std::result::Result<(), String> {
-        let result = _parse_duration("min");
+    fn date_with_dots() {
+        let result = parse_date("01.12.2014");
+        assert_eq!(result.unwrap(), date!(2014 - 12 - 01));
+    }
+    #[test]
+    fn date_today() {
+        let result = parse_date("today");
+        assert_eq!(result.unwrap(), OffsetDateTime::now_utc().date());
+    }
+    #[test]
+    fn date_yesterday() {
+        let result = parse_date("yesterday");
+        assert_eq!(
+            result.unwrap(),
+            OffsetDateTime::now_utc()
+                .date()
+                .previous_day()
+                .expect("You reached the big bang?")
+        );
+    }
+    #[test]
+    fn empty_fails() -> Result<(), String> {
+        let result = parse_duration("min");
 
         if result.is_ok() {
             return Err(String::from("This should fail "));
