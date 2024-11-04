@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use time::error::IndeterminateOffset;
-use time::{Duration, OffsetDateTime, UtcOffset};
+use time::{Date, Duration, OffsetDateTime, UtcOffset};
 
 #[derive(Error, Debug)]
 pub enum ActivityError {
@@ -31,7 +31,9 @@ pub struct Activity {
     pub start: OffsetDateTime,
     pub end: Option<OffsetDateTime>,
 }
-
+pub fn today() -> Date {
+    OffsetDateTime::now_utc().date()
+}
 fn with_local(offset_time: OffsetDateTime) -> Result<OffsetDateTime, ActivityError> {
     let now = UtcOffset::current_local_offset()?;
     Ok(offset_time.replace_offset(now))
