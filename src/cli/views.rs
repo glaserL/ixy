@@ -1,14 +1,93 @@
-use time::{Date, Duration, OffsetDateTime};
+use crate::cli::format::{bold, fmt_duration};
+use crate::core::{today, Activity};
+use std::collections::HashSet;
+use time::{Date, Duration};
 
-use crate::{
-    cli::format::{bold, fmt_duration},
-    core::Activity,
-};
 struct ActivityTotal {
+    name: String,
     count: usize,
     duration: Duration,
 }
 
+fn count_minute_chunks(duration: &Duration) -> usize {
+    let width: usize = (duration.whole_minutes() / 15)
+        .try_into()
+        .expect("You took longer than 18446744073709551615*15 minutes for that task?!");
+    return width;
+}
+
+fn activity_names_on_day(activities: &Vec<Activity>, when: Date) -> HashSet<String> {
+    activities
+        .iter()
+        .filter(move |a| a.start.date() == when)
+        .map(|a| a.name.clone())
+        .into_iter()
+        .collect::<HashSet<_>>()
+}
+fn block_view(dur: &Duration, max_width: usize) -> String {
+    let block_char = "▬";
+    let width = count_minute_chunks(dur);
+    let bar = block_char.repeat(width);
+    format!("{bar:<max_width$}")
+}
+
+pub fn summary(activities: &Vec<Activity>, when: Date) {
+    let activity_names = activity_names_on_day(activities, when);
+    let longest_name = activity_names.iter().max_by_key(|n| n.len());
+    let longest_name = match longest_name {
+        Some(longest_name) => longest_name.len(),
+        None => {
+            render_empty_day(when);
+            return;
+        }
+    };
+    let activity_totals = activity_names
+        .iter()
+        .map(|name| sum_activity_durations_when(activities, when, &name))
+        .collect::<Vec<ActivityTotal>>();
+    render_summary(&activity_totals, when, longest_name)
+}
+
+fn render_summary_row(
+    name: &str,
+    duration: &Duration,
+    width_left: usize,
+    width_middle: usize,
+    make_bold: bool,
+) -> String {
+    let name = format!("{name:>width$}", width = width_left);
+    let name = if make_bold { bold(&name) } else { name };
+    format!(
+        "{name} | {:} | {:}",
+        block_view(&duration, width_middle),
+        fmt_duration(*duration),
+    )
+}
+fn render_empty_day(when: Date) {
+    println!("No activity on {:}", bold(&format!("{when}")))
+}
+fn render_summary(totals: &Vec<ActivityTotal>, when: Date, width_left: usize) {
+    let total: Duration = totals.iter().map(|t| t.duration).sum();
+    let width_middle = count_minute_chunks(&total);
+    let column_char_width = 3;
+    let horizontal_seperator_width = width_middle + 9 + width_left + 2 * column_char_width;
+
+    let line_char = "-";
+    let horizontal_bar = format!("{line_char:-<width$}", width = horizontal_seperator_width);
+    println!("\nSummary for {:}", bold(&format!("{when}")));
+    println!("{horizontal_bar}");
+    for ActivityTotal { name, duration, .. } in totals {
+        println!(
+            "{}",
+            render_summary_row(name, duration, width_left, width_middle, false)
+        );
+    }
+
+    println!("{horizontal_bar}");
+    println!(
+        "{}",
+        render_summary_row("Total", &total, width_left, width_middle, true)
+    );
 }
 fn sum_activity_durations_when(
     activities: &Vec<Activity>,
@@ -16,6 +95,7 @@ fn sum_activity_durations_when(
     name: &str,
 ) -> ActivityTotal {
     ActivityTotal {
+        name: name.to_string(),
         count: activities
             .iter()
             .filter(move |a| a.start.date() == when)

@@ -1,7 +1,7 @@
 use crate::cli::commands::Commands;
 use crate::cli::format::fmt_activity;
 use crate::cli::views;
-use crate::core::{Activity, ActivityError};
+use crate::core::{today, Activity, ActivityError};
 use crate::io::{read_content, write_content, StorageError};
 use thiserror::Error;
 use time::{Date, Duration, OffsetDateTime};
@@ -22,6 +22,13 @@ fn status(activities: &Vec<Activity>) {
     } else {
         println!("Currently not working on anything.");
     }
+}
+fn summarize(activities: &Vec<Activity>, when: Option<Date>) {
+    let when = match when {
+        Some(when) => when,
+        None => today(),
+    };
+    views::summary(activities, when)
 }
 fn start(
     activities: &mut Vec<Activity>,
@@ -132,7 +139,7 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
         Commands::Do { name, since } => {
             start(content.as_mut(), name.to_string(), *since, None, None)
         }
-        Commands::Log { when, .. } => {
+        Commands::Log { when } => {
             print_log(&content, *when);
             Ok(())
         }
@@ -144,6 +151,10 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
             duration,
         } => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
         Commands::Abort => abort(content.as_mut()),
+        Commands::Summarize { when } => {
+            summarize(content.as_mut(), *when);
+            Ok(())
+        }
     }?;
     write_content(content)?;
     Ok(())
