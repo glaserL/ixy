@@ -54,6 +54,14 @@ impl TestRunner {
             None => Ok(base.assert()),
         }
     }
+    pub fn summarize(&self, when: Option<&str>) -> Result<Assert, CargoError> {
+        let mut command = create_command().unwrap();
+        let base = command.env("IXY_LOG", self.file.path()).arg("summarize");
+        match when {
+            Some(when) => Ok(base.arg(when).assert()),
+            None => Ok(base.assert()),
+        }
+    }
 
     pub fn status(&self) -> Result<Assert, CargoError> {
         let mut command = create_command().unwrap();

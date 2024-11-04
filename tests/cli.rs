@@ -252,3 +252,38 @@ fn abort_not_running_does_nothing() {
             "There is no activity running, currently.",
         ));
 }
+#[test]
+fn summarize_adds_activities() {
+    let runner = TestRunner::new();
+    runner
+        .did("one", Some("00:15"), Some("00:30"), None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Started"));
+    runner
+        .did("two", Some("00:35"), Some("00:40"), None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Started"));
+    runner
+        .did("one", Some("00:45"), Some("01:00"), None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Started"));
+    runner
+        .summarize(Some("today"))
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("30m"))
+        .stdout(predicate::str::contains("one"));
+}
+#[test]
+fn summarize_on_empty_day_does_not_show_table() {
+    let runner = TestRunner::new();
+    runner
+        .summarize(Some("today"))
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("---").not())
+        .stdout(predicate::str::contains("▬").not());
+}

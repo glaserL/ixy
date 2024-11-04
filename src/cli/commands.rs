@@ -23,8 +23,6 @@ pub enum Commands {
         /// If given, only shows activity on that day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
         #[arg(value_parser = parse_date)]
         when: Option<Date>,
-        #[arg(short, long)]
-        sum: bool,
     },
     /// Start recording an acitivity
     Do {
@@ -53,5 +51,9 @@ pub enum Commands {
 
         #[arg(short, long="for", value_parser = parse_duration, conflicts_with = "end")]
         duration: Option<Duration>,
+    },
+    Summarize {
+        #[arg(value_parser = parse_date)]
+        when: Option<Date>,
     },
 }
