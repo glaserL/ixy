@@ -1,5 +1,5 @@
 [package]
-name = "I"
+name = "ixy"
 version = "0.2.1"
 edition = "2021"
 description = "A simple and fast CLI to track time spent x'ing y."
