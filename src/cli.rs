@@ -68,6 +68,7 @@ mod tests {
     use clap::CommandFactory;
     use predicates::prelude::predicate;
     use tempfile::NamedTempFile;
+    pub const BINARY_NAME: &str = "I";
 
     use super::commands::Cli;
 
@@ -81,7 +82,7 @@ mod tests {
     #[ignore] // FIXME(#32)
     fn generate_and_command_are_exclusive() {
         let file = NamedTempFile::new().unwrap();
-        let mut cmd = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut cmd = Command::cargo_bin(BINARY_NAME).unwrap();
 
         cmd.env("IXY_LOG", file.path())
             .arg("--generate")
@@ -95,7 +96,7 @@ mod tests {
     #[ignore] // FIXME(#32)
     fn did_start_for_and_until_are_exclusive() {
         let file = NamedTempFile::new().unwrap();
-        let mut did = Command::cargo_bin(env!("CARGO_PKG_NAME")).unwrap();
+        let mut did = Command::cargo_bin(BINARY_NAME).unwrap();
         did.env("IXY_LOG", file.path())
             .arg("did")
             .arg("activity")
