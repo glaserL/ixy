@@ -20,7 +20,6 @@ fn get_unsound_now() -> OffsetDateTime {
 }
 
 #[test]
-#[ignore] // FIXME(#32)
 fn add_activity_simple() {
     let runner = TestRunner::new();
     runner
@@ -30,7 +29,6 @@ fn add_activity_simple() {
         .stdout(predicate::str::contains("activity"));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn add_activity_with_begin() {
     let runner = TestRunner::new();
     runner
@@ -40,7 +38,6 @@ fn add_activity_with_begin() {
         .stdout(predicate::str::contains("Started"));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn add_activity_with_begin_in_future() {
     let runner = TestRunner::new();
     let now = get_unsound_now() + Duration::new(60 * 5, 0);
@@ -54,7 +51,6 @@ fn add_activity_with_begin_in_future() {
         ));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn end_with_time() {
     let runner = TestRunner::new();
     runner
@@ -70,7 +66,6 @@ fn end_with_time() {
         .stdout(predicate::str::contains("activity"));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn end_with_duration() {
     let runner = TestRunner::new();
     runner
@@ -86,7 +81,6 @@ fn end_with_duration() {
         .stdout(predicate::str::contains("activity"));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn end_with_invalid_duration() {
     let runner = TestRunner::new();
     runner
@@ -104,7 +98,6 @@ fn end_with_invalid_duration() {
         ));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn end_with_invalid_time() {
     let runner = TestRunner::new();
     runner
@@ -122,7 +115,6 @@ fn end_with_invalid_time() {
         ));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn status_nothing() {
     let runner = TestRunner::new();
     runner
@@ -134,7 +126,6 @@ fn status_nothing() {
         ));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn status_when_running_shows_activity() {
     let runner = TestRunner::new();
     runner.start("activity", None).unwrap().success();
@@ -145,7 +136,6 @@ fn status_when_running_shows_activity() {
         .stdout(predicate::str::contains("activity"));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn add_while_running_fails() {
     let runner = TestRunner::new();
     runner
@@ -162,7 +152,6 @@ fn add_while_running_fails() {
         ));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn reads_log_file_from_env_var() {
     let mut command = create_command().unwrap();
     let mut file = NamedTempFile::new().unwrap();
@@ -172,7 +161,6 @@ fn reads_log_file_from_env_var() {
     assert.success().stdout(predicate::str::contains("break"));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn log_filters_today() {
     let mut command = create_command().unwrap();
     let mut file = NamedTempFile::new().unwrap();
@@ -188,7 +176,6 @@ fn log_filters_today() {
         .stdout(predicate::str::contains("break").not());
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn did_time_span() {
     let runner = TestRunner::new();
     runner
@@ -203,7 +190,6 @@ fn did_time_span() {
         .stdout(predicate::str::contains("activity"));
 }
 #[test]
-#[ignore] // FIXME(#32)
 fn did_start_time_and_duration() {
     let runner = TestRunner::new();
     runner
@@ -219,7 +205,6 @@ fn did_start_time_and_duration() {
 }
 
 #[test]
-#[ignore] // FIXME(#32)
 fn abort_removes_the_currently_running() {
     let runner = TestRunner::new();
     runner
@@ -241,7 +226,6 @@ fn abort_removes_the_currently_running() {
 }
 
 #[test]
-#[ignore] // FIXME(#32)
 fn abort_not_running_does_nothing() {
     let runner = TestRunner::new();
     runner
