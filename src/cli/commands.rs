@@ -52,7 +52,9 @@ pub enum Commands {
         #[arg(short, long="for", value_parser = parse_duration, conflicts_with = "end")]
         duration: Option<Duration>,
     },
+    /// Summarize activities on a day by duration
     Summarize {
+        /// (Default: Today) What day to summarize. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
         #[arg(value_parser = parse_date)]
         when: Option<Date>,
     },
