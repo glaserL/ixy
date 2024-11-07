@@ -1,17 +1,36 @@
-# I x y
+![Release Status](https://github.com/glaserL/ixy/actions/workflows/release.yml/badge.svg)
 
-Simple command line application to track time
+---
 
-# Configuration
+# I x Y
 
-The time log will be stored at `IXY_LOG`. If the variable is not set, it will be stored at `$HOME/time_sheet.json`
+A simple and fast CLI to track time spent x'ing y.
+
+![entry.tape](https://github.com/glaserL/ixy/blob/main/assets/entry.gif)
 
 
 # Installation
 
 Install from git with cargo `cargo install --git https://github.com/glaserL/ixy`
+
 ## Adding shell completion
 
 You can run `i --generate <SHELL>` to generate auto completions. E.g. for `zsh`, put the following in `~/.zshrc`:
 
 `eval "$(i --generate zsh)"`
+
+# Configuration
+
+The time log will be stored at `IXY_LOG`. If the variable is not set, it will be stored at `$HOME/time_sheet.json`
+
+# Development
+
+## Build demo gifs
+
+Simply run `zsh scripts/build_demo_gifs.sh`, which will build each `.tape` file in the `vhs` directory and put them in `assets`.
+
+
+
+
+
+
