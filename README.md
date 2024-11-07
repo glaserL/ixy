@@ -7,27 +7,35 @@
 A simple and fast CLI to track time spent x'ing y.
 
 ![entry.tape](https://github.com/glaserL/ixy/blob/main/assets/entry.gif)
-
-# Usage
+## Usage
 
 ```
 Usage: ixy [OPTIONS]
        ixy <COMMAND>
 
 Commands:
-  status  Shows current activity
-  log     Shows the log of activity
-  do      Start recording an acitivity
-  end     End the current activity and save it
-  abort   End the current activity without recording
-  did     Record an acitivity from the past
-  help    Print this message or the help of the given subcommand(s)
+  status     Shows current activity
+  log        Shows the log of activity
+  do         Start recording an acitivity
+  end        End the current activity and save it
+  abort      End the current activity without recording
+  did        Record an acitivity from the past
+  summarize  Summarize activities on a day by duration
+  help       Print this message or the help of the given subcommand(s)
 
 Options:
       --generate <SHELL>  Generates the completion code for the provided shell [possible values: bash, elvish, fish, powershell, zsh]
   -h, --help              Print help
   -V, --version           Print version
 ```
+
+## Reporting
+
+Its hard to remember to take out the trash. It's even harder to remember how much time you spent on something last week.
+
+Use `I summarize` to help you remember.
+
+![I summarize](assets/reporting.gif)
 
 # Installation
 
