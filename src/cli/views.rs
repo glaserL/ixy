@@ -113,7 +113,7 @@ fn sum_activity_durations_when(
 }
 fn render_total_today(activities: &Vec<Activity>, name: &str) -> String {
     let totals = sum_activity_durations_when(activities, today(), name);
-    if totals.count > 1 {
+    if totals.count > 0 {
         format!(" | Total today: {:}", bold(&fmt_duration(totals.duration)))
     } else {
         String::new()
