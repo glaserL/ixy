@@ -162,3 +162,8 @@ pub fn ended(activities: &Vec<Activity>, index: usize) {
     let rendered = render_name_duration_total(activities, &activities[index], "Finished: ");
     println!("{:}", rendered);
 }
+
+pub fn abort(activities: &Vec<Activity>, activity: &Activity) {
+    let rendered = render_name_duration_total(activities, activity, "Aborted: ");
+    println!("{:}", rendered);
+}

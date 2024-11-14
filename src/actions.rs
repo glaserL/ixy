@@ -106,9 +106,9 @@ fn abort(activities: &mut Vec<Activity>) -> Result<(), ActivityError> {
         Some(last) if last.end.is_some() => Err(ActivityError::NoCurrentlyRunningActivity),
         Some(_) => {
             let aborted = activities.pop();
-            println!(
-                "Aborted {:}",
-                aborted.expect("I just matched the last activity and now its gone.")
+            views::abort(
+                activities,
+                &aborted.expect("I just matched the last activity and now its gone."),
             );
             Ok(())
         }
