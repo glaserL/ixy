@@ -1,4 +1,4 @@
-use crate::cli::format::{bold, fmt_duration};
+use crate::cli::format::{bold, fmt_activity, fmt_duration};
 use crate::core::{today, Activity};
 use std::collections::HashSet;
 use time::{Date, Duration};
@@ -127,4 +127,16 @@ pub fn current_activity(activities: &Vec<Activity>, index: usize) {
         bold(&fmt_duration(activity.duration())),
         total
     )
+}
+
+pub fn log(activities: &Vec<Activity>, indices: Vec<usize>, when: Option<Date>) {
+    match when {
+        Some(when) if indices.len() == 0 => render_empty_day(when),
+        None if indices.len() == 0 => println!("No activities logged."),
+        _ => {}
+    }
+
+    for ele in indices {
+        println!("{:}", fmt_activity(&activities[ele]))
+    }
 }
