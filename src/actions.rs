@@ -47,7 +47,7 @@ fn start(
             })
         }
         Ok(new) => {
-            println!("Started {:}", new);
+            views::start(activities, &new);
             activities.push(new);
             Ok(())
         }
@@ -77,7 +77,7 @@ fn end(
         };
         match result {
             Ok(_) => {
-                println!("Finished! {:}", activities[index]);
+                views::ended(activities, index);
                 Ok(())
             }
             Err(err) => Err(err),
