@@ -1,5 +1,4 @@
 use crate::cli::commands::Commands;
-use crate::cli::format::fmt_activity;
 use crate::cli::views;
 use crate::core::{today, Activity, ActivityError};
 use crate::io::{read_content, write_content, StorageError};
@@ -89,21 +88,16 @@ fn end(
 }
 
 fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
-    match when {
-        Some(when) => println!("Activities on {}", when),
-        None => (),
-    }
-    if when.is_some() {}
-    for ele in activities {
-        match when {
-            Some(when) => {
-                if ele.start.date() == when {
-                    println!("{:}", fmt_activity(ele))
-                }
-            }
-            None => println!("{:}", fmt_activity(ele)),
-        }
-    }
+    let indices: Vec<usize> = match when {
+        Some(when) => activities
+            .iter()
+            .filter(|a| a.start.date() == when)
+            .enumerate()
+            .map(|(i, _)| i)
+            .collect(),
+        None => activities.iter().enumerate().map(|(i, _)| i).collect(),
+    };
+    views::log(activities, indices, when)
 }
 
 fn abort(activities: &mut Vec<Activity>) -> Result<(), ActivityError> {
