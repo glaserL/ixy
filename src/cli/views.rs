@@ -111,22 +111,17 @@ fn sum_activity_durations_when(
             .sum(),
     }
 }
-
-pub fn current_activity(activities: &Vec<Activity>, index: usize) {
-    let activity = activities[index].clone();
-    let totals = sum_activity_durations_when(activities, today(), &activity.name);
-    let total = if totals.count > 1 {
+fn render_total_today(activities: &Vec<Activity>, name: &str) -> String {
+    let totals = sum_activity_durations_when(activities, today(), name);
+    if totals.count > 1 {
         format!(" | Total today: {:}", bold(&fmt_duration(totals.duration)))
     } else {
         String::new()
-    };
-
-    println!(
-        "{:} | Current: {:}{:}",
-        activity.name,
-        bold(&fmt_duration(activity.duration())),
-        total
-    )
+    }
+}
+pub fn current_activity(activities: &Vec<Activity>, index: usize) {
+    let rendered = render_name_duration_total(activities, &activities[index], "Running: ");
+    println!("{:}", rendered);
 }
 
 pub fn log(activities: &Vec<Activity>, indices: Vec<usize>, when: Option<Date>) {
@@ -139,4 +134,31 @@ pub fn log(activities: &Vec<Activity>, indices: Vec<usize>, when: Option<Date>) 
     for ele in indices {
         println!("{:}", fmt_activity(&activities[ele]))
     }
+}
+fn render_name_duration_total(
+    activities: &Vec<Activity>,
+    activity: &Activity,
+    prefix: &str,
+) -> String {
+    let total = render_total_today(activities, &activity.name);
+    format!(
+        "{prefix}{:} | Duration: {:}{:}",
+        activity.name,
+        bold(&fmt_duration(activity.duration())),
+        total
+    )
+}
+fn render_name_total(activities: &Vec<Activity>, activity: &Activity, prefix: &str) -> String {
+    let total = render_total_today(activities, &activity.name);
+    format!("{prefix}{:}{:}", activity.name, total)
+}
+
+pub fn start(activities: &Vec<Activity>, new: &Activity) {
+    let rendered = render_name_total(activities, new, "Started: ");
+    println!("{:}", rendered);
+}
+
+pub fn ended(activities: &Vec<Activity>, index: usize) {
+    let rendered = render_name_duration_total(activities, &activities[index], "Finished: ");
+    println!("{:}", rendered);
 }
