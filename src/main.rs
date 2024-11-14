@@ -17,21 +17,13 @@ fn main() -> Result<(), IxyError> {
     if let Some(shell) = cli.shell {
         let mut cmd = Cli::command();
         print_completions(shell, &mut cmd);
-    }
-
-    let command = &cli.command;
-
-    let result = match command {
-        Some(command) => actions::run(command),
-        None => {
-            Cli::command().print_help().expect("Could not print help");
-            return Ok(());
-        }
     };
 
-    let _ = match result {
-        Ok(_) => Ok(()),
-        Err(err) => Err(display_error(err)),
+    if let Some(command) = cli.command {
+        if let Err(err) = actions::run(&command) {
+            display_error(err);
+        };
+        return Ok(());
     };
     Ok(())
 }
