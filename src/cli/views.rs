@@ -15,11 +15,9 @@ fn count_minute_chunks(duration: &Duration) -> usize {
         .expect("You took longer than 18446744073709551615*15 minutes for that task?!");
     return width;
 }
-
-fn activity_names_on_day(activities: &Vec<Activity>, when: Date) -> HashSet<String> {
+fn collect_activity_names(activities: &Vec<Activity>) -> HashSet<String> {
     activities
         .iter()
-        .filter(move |a| a.start.date() == when)
         .map(|a| a.name.clone())
         .into_iter()
         .collect::<HashSet<_>>()
@@ -32,7 +30,7 @@ fn block_view(dur: &Duration, max_width: usize) -> String {
 }
 
 pub fn summary(activities: &Vec<Activity>, when: Date) {
-    let activity_names = activity_names_on_day(activities, when);
+    let activity_names = collect_activity_names(activities);
     let longest_name = activity_names.iter().max_by_key(|n| n.len());
     let longest_name = match longest_name {
         Some(longest_name) => longest_name.len(),
@@ -41,10 +39,11 @@ pub fn summary(activities: &Vec<Activity>, when: Date) {
             return;
         }
     };
-    let activity_totals = activity_names
+    let mut activity_totals = activity_names
         .iter()
-        .map(|name| sum_activity_durations_when(activities, when, &name))
+        .map(|name| sum_activity_durations_when(&activities, when, &name))
         .collect::<Vec<ActivityTotal>>();
+    activity_totals.sort_by_key(|e| e.name.clone());
     render_summary(&activity_totals, when, longest_name)
 }
 

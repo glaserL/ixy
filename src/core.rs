@@ -40,6 +40,24 @@ fn with_local(offset_time: OffsetDateTime) -> Result<OffsetDateTime, ActivityErr
 }
 
 impl Activity {
+    pub fn depth(&self) -> usize {
+        self.name.split(":").count()
+    }
+    pub fn trim_name_by_depth(&self, depth: &usize) -> String {
+        if &self.depth() <= depth {
+            self.name.to_string()
+        } else {
+            let splt = self.name.split(":").take(*depth);
+            itertools::intersperse(splt, ":").collect()
+        }
+    }
+    pub fn with_depth(&self, depth: &usize) -> Activity {
+        let new_name = self.trim_name_by_depth(depth);
+        Activity {
+            name: new_name,
+            ..*self
+        }
+    }
     pub fn end_now(&mut self) -> Result<(), ActivityError> {
         let now = OffsetDateTime::now_local()?;
         return self.end(now);
