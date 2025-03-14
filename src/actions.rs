@@ -22,12 +22,25 @@ fn status(activities: &Vec<Activity>) {
         println!("Currently not working on anything.");
     }
 }
-fn summarize(activities: &Vec<Activity>, when: Option<Date>) {
+fn summarize(activities: &Vec<Activity>, when: Option<Date>, depth: &Option<usize>) {
     let when = match when {
         Some(when) => when,
         None => today(),
     };
-    views::summary(activities, when)
+    let mut filtered: Vec<Activity> = activities
+        .iter()
+        .filter(|a| a.start.date() == when)
+        .cloned()
+        .collect();
+
+    if let Some(depth) = depth {
+        filtered = filtered
+            .iter()
+            .map(|a| a.with_depth(&depth))
+            .collect();
+    }
+
+    views::summary(&filtered, when)
 }
 fn start(
     activities: &mut Vec<Activity>,
@@ -145,8 +158,8 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
             duration,
         } => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
         Commands::Abort => abort(content.as_mut()),
-        Commands::Summarize { when } => {
-            summarize(content.as_mut(), *when);
+        Commands::Summarize { when, depth } => {
+            summarize(content.as_mut(), *when, &depth);
             Ok(())
         }
     }?;

@@ -57,5 +57,8 @@ pub enum Commands {
         /// (Default: Today) What day to summarize. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
         #[arg(value_parser = parse_date)]
         when: Option<Date>,
+        /// Set level of subcategories that should be combined
+        #[arg(short, long)]
+        depth: Option<usize>,
     },
 }
