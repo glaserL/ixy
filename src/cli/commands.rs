@@ -23,6 +23,9 @@ pub enum Commands {
         /// If given, only shows activity on that day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
         #[arg(value_parser = parse_date)]
         when: Option<Date>,
+        /// The maximum number of lines to show. Prints all entries if limit set to 0.
+        #[arg(short, long, default_value_t = 25)]
+        limit: usize,
     },
     /// Start recording an acitivity
     Do {
