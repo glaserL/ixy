@@ -34,10 +34,7 @@ fn summarize(activities: &Vec<Activity>, when: Option<Date>, depth: &Option<usiz
         .collect();
 
     if let Some(depth) = depth {
-        filtered = filtered
-            .iter()
-            .map(|a| a.with_depth(&depth))
-            .collect();
+        filtered = filtered.iter().map(|a| a.with_depth(&depth)).collect();
     }
 
     views::summary(&filtered, when)
@@ -100,8 +97,8 @@ fn end(
     }
 }
 
-fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
-    let indices: Vec<usize> = match when {
+fn print_log(activities: &Vec<Activity>, when: Option<Date>, limit: &usize) {
+    let mut indices: Vec<usize> = match when {
         Some(when) => activities
             .iter()
             .filter(|a| a.start.date() == when)
@@ -110,6 +107,11 @@ fn print_log(activities: &Vec<Activity>, when: Option<Date>) {
             .collect(),
         None => activities.iter().enumerate().map(|(i, _)| i).collect(),
     };
+    if *limit > 0 {
+        let limit = std::cmp::min(*limit, indices.len());
+        indices = indices[indices.len() - limit..].to_vec();
+    }
+
     views::log(activities, indices, when)
 }
 
@@ -146,8 +148,8 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
         Commands::Do { name, since } => {
             start(content.as_mut(), name.to_string(), *since, None, None)
         }
-        Commands::Log { when } => {
-            print_log(&content, *when);
+        Commands::Log { when, limit } => {
+            print_log(&content, *when, limit);
             Ok(())
         }
         Commands::End { ago, at } => end(content.as_mut(), *ago, *at),
