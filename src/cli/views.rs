@@ -1,7 +1,7 @@
-use crate::cli::format::{bold, fmt_activity, fmt_duration};
+use crate::cli::format::{bold, fmt_activity, fmt_duration, underline};
 use crate::core::{today, Activity};
 use std::collections::HashSet;
-use time::{Date, Duration};
+use time::{Date, Duration, OffsetDateTime};
 
 struct ActivityTotal {
     name: String,
@@ -123,6 +123,14 @@ pub fn current_activity(activities: &Vec<Activity>, index: usize) {
     println!("{:}", rendered);
 }
 
+fn display_day(datetime: OffsetDateTime) {
+    let date = datetime.date();
+    let weekday = datetime.weekday();
+    let display = format!("\tActivities on {weekday} ({date})");
+    let display = underline(&display);
+
+    println!("{display}");
+}
 pub fn log(activities: &Vec<Activity>, indices: Vec<usize>, when: Option<Date>) {
     match when {
         Some(when) if indices.len() == 0 => render_empty_day(when),
@@ -130,8 +138,18 @@ pub fn log(activities: &Vec<Activity>, indices: Vec<usize>, when: Option<Date>) 
         _ => {}
     }
 
-    for ele in indices {
-        println!("{:}", fmt_activity(&activities[ele]))
+    for (i, ele) in indices.iter().enumerate() {
+        let curr = &activities[*ele];
+        if i > 0 {
+            let prev = indices[i - 1];
+            let prev = &activities[prev];
+            if curr.start.date() != prev.start.date() {
+                display_day(curr.start);
+            }
+        } else {
+            display_day(curr.start);
+        }
+        println!("{:}", fmt_activity(curr));
     }
 }
 fn render_name_duration_total(
