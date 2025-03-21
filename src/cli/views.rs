@@ -13,13 +13,12 @@ fn count_minute_chunks(duration: &Duration) -> usize {
     let width: usize = (duration.whole_minutes() / 15)
         .try_into()
         .expect("You took longer than 18446744073709551615*15 minutes for that task?!");
-    return width;
+    width
 }
-fn collect_activity_names(activities: &Vec<Activity>) -> HashSet<String> {
+fn collect_activity_names(activities: &[Activity]) -> HashSet<String> {
     activities
         .iter()
         .map(|a| a.name.clone())
-        .into_iter()
         .collect::<HashSet<_>>()
 }
 fn block_view(dur: &Duration, max_width: usize) -> String {
@@ -29,7 +28,7 @@ fn block_view(dur: &Duration, max_width: usize) -> String {
     format!("{bar:<max_width$}")
 }
 
-pub fn summary(activities: &Vec<Activity>, when: Date) {
+pub fn summary(activities: &[Activity], when: Date) {
     let activity_names = collect_activity_names(activities);
     let longest_name = activity_names.iter().max_by_key(|n| n.len());
     let longest_name = match longest_name {
@@ -41,7 +40,7 @@ pub fn summary(activities: &Vec<Activity>, when: Date) {
     };
     let mut activity_totals = activity_names
         .iter()
-        .map(|name| sum_activity_durations_when(&activities, when, &name))
+        .map(|name| sum_activity_durations_when(activities, when, name))
         .collect::<Vec<ActivityTotal>>();
     activity_totals.sort_by_key(|e| e.name.clone());
     render_summary(&activity_totals, when, longest_name)
@@ -58,7 +57,7 @@ fn render_summary_row(
     let name = if make_bold { bold(&name) } else { name };
     format!(
         "{name} | {:} | {:}",
-        block_view(&duration, width_middle),
+        block_view(duration, width_middle),
         fmt_duration(*duration),
     )
 }
@@ -88,29 +87,23 @@ fn render_summary(totals: &Vec<ActivityTotal>, when: Date, width_left: usize) {
         render_summary_row("Total", &total, width_left, width_middle, true)
     );
 }
-fn sum_activity_durations_when(
-    activities: &Vec<Activity>,
-    when: Date,
-    name: &str,
-) -> ActivityTotal {
+fn sum_activity_durations_when(activities: &[Activity], when: Date, name: &str) -> ActivityTotal {
     ActivityTotal {
         name: name.to_string(),
         count: activities
             .iter()
             .filter(move |a| a.start.date() == when)
             .filter(|a| a.name == name)
-            .into_iter()
             .count(),
         duration: activities
             .iter()
             .filter(move |a| a.start.date() == when)
             .filter(|a| a.name == name)
-            .map(|a| Activity::duration(a))
-            .into_iter()
+            .map(Activity::duration)
             .sum(),
     }
 }
-fn render_total_today(activities: &Vec<Activity>, name: &str) -> String {
+fn render_total_today(activities: &[Activity], name: &str) -> String {
     let totals = sum_activity_durations_when(activities, today(), name);
     if totals.count > 0 {
         format!(" | Total today: {:}", bold(&fmt_duration(totals.duration)))
@@ -118,7 +111,7 @@ fn render_total_today(activities: &Vec<Activity>, name: &str) -> String {
         String::new()
     }
 }
-pub fn current_activity(activities: &Vec<Activity>, index: usize) {
+pub fn current_activity(activities: &[Activity], index: usize) {
     let rendered = render_name_duration_total(activities, &activities[index], "Running: ");
     println!("{:}", rendered);
 }
@@ -131,10 +124,10 @@ fn display_day(datetime: OffsetDateTime) {
 
     println!("{display}");
 }
-pub fn log(activities: &Vec<Activity>, indices: Vec<usize>, when: Option<Date>) {
+pub fn log(activities: &[Activity], indices: Vec<usize>, when: Option<Date>) {
     match when {
-        Some(when) if indices.len() == 0 => render_empty_day(when),
-        None if indices.len() == 0 => println!("No activities logged."),
+        Some(when) if indices.is_empty() => render_empty_day(when),
+        None if indices.is_empty() => println!("No activities logged."),
         _ => {}
     }
 
@@ -153,7 +146,7 @@ pub fn log(activities: &Vec<Activity>, indices: Vec<usize>, when: Option<Date>) 
     }
 }
 fn render_name_duration_total(
-    activities: &Vec<Activity>,
+    activities: &[Activity],
     activity: &Activity,
     prefix: &str,
 ) -> String {
@@ -165,22 +158,22 @@ fn render_name_duration_total(
         total
     )
 }
-fn render_name_total(activities: &Vec<Activity>, activity: &Activity, prefix: &str) -> String {
+fn render_name_total(activities: &[Activity], activity: &Activity, prefix: &str) -> String {
     let total = render_total_today(activities, &activity.name);
     format!("{prefix}{:}{:}", activity.name, total)
 }
 
-pub fn start(activities: &Vec<Activity>, new: &Activity) {
+pub fn start(activities: &[Activity], new: &Activity) {
     let rendered = render_name_total(activities, new, "Started: ");
     println!("{:}", rendered);
 }
 
-pub fn ended(activities: &Vec<Activity>, index: usize) {
+pub fn ended(activities: &[Activity], index: usize) {
     let rendered = render_name_duration_total(activities, &activities[index], "Finished: ");
     println!("{:}", rendered);
 }
 
-pub fn abort(activities: &Vec<Activity>, activity: &Activity) {
+pub fn abort(activities: &[Activity], activity: &Activity) {
     let rendered = render_name_duration_total(activities, activity, "Aborted: ");
     println!("{:}", rendered);
 }

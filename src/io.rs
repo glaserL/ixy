@@ -27,21 +27,20 @@ fn read_content_inner(path: &str) -> Result<Vec<Activity>, StorageError> {
     }
     let result = std::fs::read_to_string(path)?;
     let result: Vec<Activity> = serde_json::from_str(&result)?;
-    return Ok(result);
+    Ok(result)
 }
 pub fn read_content() -> Result<Vec<Activity>, StorageError> {
-    let result = read_content_inner(&configpath());
-
-    return result;
+    read_content_inner(&configpath())
 }
 fn configpath() -> String {
     let ixy_path = std::env::var("IXY_LOG");
+
     match ixy_path {
-        Ok(ixy_path) => return ixy_path,
+        Ok(ixy_path) => ixy_path,
         Err(_) => {
             let home: String = std::env::var("HOME").unwrap();
             let config_path: String = format!("{}/.time_sheet.json", home);
-            return config_path;
+            config_path
         }
     }
 }
