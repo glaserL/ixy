@@ -10,6 +10,9 @@ fn color_str(value: &str, color: &str) -> String {
 pub fn bold(value: &str) -> String {
     color_str(value, "1")
 }
+pub fn underline(value: &str) -> String {
+    color_str(value, "4")
+}
 pub fn fmt_activity(a: &Activity) -> String {
     let dur = fmt_duration(Activity::duration(a));
     let dur = bold(&dur);
