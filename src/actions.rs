@@ -5,24 +5,24 @@ use crate::io::{read_content, write_content, StorageError};
 use thiserror::Error;
 use time::{Date, Duration, OffsetDateTime};
 
-fn current(activities: &Vec<Activity>) -> Option<&Activity> {
-    let index = activities.iter().position(|ac| ac.end == None);
+fn current(activities: &[Activity]) -> Option<&Activity> {
+    let index = activities.iter().position(|ac| ac.end.is_none());
     if let Some(index) = index {
-        return Some(&activities[index]);
+        Some(&activities[index])
     } else {
-        return None;
+        None
     }
 }
 
-fn status(activities: &Vec<Activity>) {
-    let index = activities.iter().position(|ac| ac.end == None);
+fn status(activities: &[Activity]) {
+    let index = activities.iter().position(|ac| ac.end.is_none());
     if let Some(index) = index {
         views::current_activity(activities, index);
     } else {
         println!("Currently not working on anything.");
     }
 }
-fn summarize(activities: &Vec<Activity>, when: Option<Date>, depth: &Option<usize>) {
+fn summarize(activities: &[Activity], when: Option<Date>, depth: &Option<usize>) {
     let when = match when {
         Some(when) => when,
         None => today(),
@@ -34,7 +34,7 @@ fn summarize(activities: &Vec<Activity>, when: Option<Date>, depth: &Option<usiz
         .collect();
 
     if let Some(depth) = depth {
-        filtered = filtered.iter().map(|a| a.with_depth(&depth)).collect();
+        filtered = filtered.iter().map(|a| a.with_depth(depth)).collect();
     }
 
     views::summary(&filtered, when)
@@ -50,7 +50,7 @@ fn start(
     let new = Activity::from(name, since, end, duration);
     match new {
         Ok(Activity { end: None, .. }) if cur.is_some() => {
-            return Err(ActivityError::AnotherActivityIsActive {
+            Err(ActivityError::AnotherActivityIsActive {
                 other: cur
                     .expect("There was a value here in the line above")
                     .clone(),
@@ -66,11 +66,11 @@ fn start(
 }
 
 fn end(
-    activities: &mut Vec<Activity>,
+    activities: &mut [Activity],
     ago: Option<Duration>,
     at: Option<OffsetDateTime>,
 ) -> Result<(), ActivityError> {
-    let index = activities.iter().position(|ac| ac.end == None);
+    let index = activities.iter().position(|ac| ac.end.is_none());
     if let Some(index) = index {
         let end_time: Option<OffsetDateTime> = match (ago, at) {
             (Some(ago), None) => {
@@ -97,7 +97,7 @@ fn end(
     }
 }
 
-fn print_log(activities: &Vec<Activity>, when: Option<Date>, limit: &usize) {
+fn print_log(activities: &[Activity], when: Option<Date>, limit: &usize) {
     let mut indices: Vec<usize> = match when {
         Some(when) => activities
             .iter()
@@ -161,7 +161,7 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
         } => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
         Commands::Abort => abort(content.as_mut()),
         Commands::Summarize { when, depth } => {
-            summarize(content.as_mut(), *when, &depth);
+            summarize(content.as_mut(), *when, depth);
             Ok(())
         }
     }?;

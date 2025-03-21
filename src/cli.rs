@@ -36,7 +36,7 @@ pub mod err {
                 clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
             }
         };
-        return clap_err;
+        clap_err
     }
 
     pub fn display_error(err: IxyError) -> clap::error::Error {
@@ -59,7 +59,7 @@ pub mod err {
                 clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
             }
         };
-        return clap_err;
+        clap_err
     }
 }
 #[cfg(test)]

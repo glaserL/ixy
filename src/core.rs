@@ -60,7 +60,7 @@ impl Activity {
     }
     pub fn end_now(&mut self) -> Result<(), ActivityError> {
         let now = OffsetDateTime::now_local()?;
-        return self.end(now);
+        self.end(now)
     }
 
     pub fn end(&mut self, when: OffsetDateTime) -> Result<(), ActivityError> {
@@ -84,11 +84,10 @@ impl Activity {
         })
     }
     pub fn duration(&self) -> time::Duration {
-        let duration = match self.end {
+        match self.end {
             Some(end) => end - self.start,
             None => OffsetDateTime::now_utc() - self.start,
-        };
-        return duration;
+        }
     }
     pub fn from(
         name: String,
@@ -98,7 +97,7 @@ impl Activity {
     ) -> Result<Activity, ActivityError> {
         let new = Activity::new(name);
 
-        let new = match (new, start, end, duration) {
+        match (new, start, end, duration) {
             (Ok(new), None, None, None) => Ok(new),
             (Ok(mut new), Some(start), None, None) => {
                 let now = OffsetDateTime::now_local()?;
@@ -110,29 +109,28 @@ impl Activity {
                     });
                 };
                 new.start = start;
-                return Ok(new);
+                Ok(new)
             }
             (Ok(mut new), Some(start), Some(end), None) => {
                 let start = with_local(start)?;
                 new.start = start;
                 let end = with_local(end)?;
                 new.end(end)?;
-                return Ok(new);
+                Ok(new)
             }
             (Ok(mut new), None, None, Some(duration)) => {
                 new.end = Some(new.start);
-                new.start = new.start - duration;
-                return Ok(new);
+                new.start -= duration;
+                Ok(new)
             }
             (Ok(mut new), Some(start), None, Some(duration)) => {
                 let start = with_local(start)?;
                 new.start = start;
                 let end_time = with_local(start)? + duration;
                 new.end(end_time)?;
-                return Ok(new);
+                Ok(new)
             }
             _ => Err(ActivityError::UnknownParameters),
-        };
-        return new;
+        }
     }
 }

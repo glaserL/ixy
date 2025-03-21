@@ -24,11 +24,11 @@ fn extract_unit(
     arg: &str,
     to_duration: fn(i64) -> Duration,
 ) -> Result<Duration, TimeArgumentParseError> {
-    if arg.len() == 0 {
+    if arg.is_empty() {
         return Ok(to_duration(0));
     }
     let parsed = arg.parse::<i64>()?;
-    return Ok(to_duration(parsed));
+    Ok(to_duration(parsed))
 }
 pub fn parse_duration(arg: &str) -> Result<Duration, TimeArgumentParseError> {
     let re = Regex::new(REGEX).unwrap();
@@ -38,15 +38,9 @@ pub fn parse_duration(arg: &str) -> Result<Duration, TimeArgumentParseError> {
         });
     };
 
-    let hours = extract_unit(&caps.name("h").map_or("", |m| m.as_str()), Duration::hours);
-    let minutes = extract_unit(
-        &caps.name("m").map_or("", |m| m.as_str()),
-        Duration::minutes,
-    );
-    let seconds = extract_unit(
-        &caps.name("s").map_or("", |m| m.as_str()),
-        Duration::seconds,
-    );
+    let hours = extract_unit(caps.name("h").map_or("", |m| m.as_str()), Duration::hours);
+    let minutes = extract_unit(caps.name("m").map_or("", |m| m.as_str()), Duration::minutes);
+    let seconds = extract_unit(caps.name("s").map_or("", |m| m.as_str()), Duration::seconds);
     match (hours, minutes, seconds) {
         (Ok(h), Ok(m), Ok(s)) => Ok(h + m + s),
         _ => Err(TimeArgumentParseError::InvalidDuration {
@@ -73,7 +67,7 @@ pub fn parse_date(arg: &str) -> Result<Date, TimeArgumentParseError> {
         return Ok(today.previous_day().expect("Was the big bang today?"));
     }
     let parsed = Date::parse(&arg, &my_format)?;
-    return Ok(parsed);
+    Ok(parsed)
 }
 
 #[cfg(test)]
