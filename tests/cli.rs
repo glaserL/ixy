@@ -38,17 +38,20 @@ fn add_activity_with_begin() {
         .stdout(predicate::str::contains("Started"));
 }
 #[test]
-fn add_activity_with_begin_in_future() {
+fn add_activity_with_begin_in_future_rolls_over_to_yesterday() {
     let runner = TestRunner::new();
     let now = get_unsound_now() + Duration::new(60 * 5, 0);
     let five_minutes_from_now = format!("{:}:{:0>2}", now.hour(), now.minute());
     runner
-        .start("activity", Some(&five_minutes_from_now))
+        .start("rollover_test", Some(&five_minutes_from_now))
         .unwrap()
         .success()
-        .stdout(predicate::str::contains(
-            "Can not start activity in the future",
-        ));
+        .stdout(predicate::str::contains("Started"));
+    runner
+        .log(Some("yesterday"))
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("rollover_test"));
 }
 #[test]
 fn end_with_time() {

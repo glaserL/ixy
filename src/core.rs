@@ -16,11 +16,6 @@ pub enum ActivityError {
     AnotherActivityIsActive { other: Activity },
     #[error("There is no activity running, currently.")]
     NoCurrentlyRunningActivity,
-    #[error("Can not start activity in the future. Start: {starttime}, Now: {now}")]
-    StarttimeInFuture {
-        now: OffsetDateTime,
-        starttime: OffsetDateTime,
-    },
     #[error("Unsupported combination of parameters for new")]
     UnknownParameters,
 }
@@ -102,12 +97,7 @@ impl Activity {
             (Ok(mut new), Some(start), None, None) => {
                 let now = OffsetDateTime::now_local()?;
                 let start = with_local(start)?;
-                if start > now {
-                    return Err(ActivityError::StarttimeInFuture {
-                        now,
-                        starttime: start,
-                    });
-                };
+                let start = if start > now { start - Duration::DAY } else { start };
                 new.start = start;
                 Ok(new)
             }
@@ -132,5 +122,33 @@ impl Activity {
             }
             _ => Err(ActivityError::UnknownParameters),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use time::util::local_offset::{set_soundness, Soundness};
+
+    fn now_local() -> OffsetDateTime {
+        unsafe { set_soundness(Soundness::Unsound) };
+        OffsetDateTime::now_local().expect("local time unavailable in test")
+    }
+
+    #[test]
+    fn from_with_future_start_rolls_to_yesterday() {
+        let future = now_local() + Duration::hours(1);
+        let activity = Activity::from("test".to_string(), Some(future), None, None)
+            .expect("rollover should succeed");
+        assert!(activity.start < now_local(), "start should be in the past after rollover");
+    }
+
+    #[test]
+    fn from_with_past_start_is_unchanged() {
+        let past = now_local() - Duration::hours(1);
+        let activity = Activity::from("test".to_string(), Some(past), None, None)
+            .expect("past start should succeed");
+        let delta = (activity.start - past).abs();
+        assert!(delta < Duration::seconds(2), "past start should not be modified");
     }
 }
