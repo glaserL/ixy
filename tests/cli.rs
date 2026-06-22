@@ -103,14 +103,9 @@ fn end_with_invalid_duration() {
 #[test]
 fn end_with_invalid_time() {
     let runner = TestRunner::new();
+    runner.start("activity", None).unwrap().success();
     runner
-        .start("activity", Some("10:30"))
-        .unwrap()
-        .success()
-        .stdout(predicate::str::contains("Started"));
-
-    runner
-        .end(Some("10:00"), None)
+        .end(Some("0:00"), None)
         .unwrap()
         .success()
         .stdout(predicate::str::contains(
@@ -207,6 +202,20 @@ fn did_start_time_and_duration() {
         .stdout(predicate::str::contains("activity"));
 }
 
+#[test]
+fn did_cross_midnight_span() {
+    let runner = TestRunner::new();
+    runner
+        .did("nightwork", Some("23:30"), Some("0:30"), None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Started"));
+    runner
+        .log(None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("nightwork"));
+}
 #[test]
 fn abort_removes_the_currently_running() {
     let runner = TestRunner::new();
