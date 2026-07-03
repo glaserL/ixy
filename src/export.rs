@@ -13,6 +13,8 @@ use crate::core::Activity;
 
 #[derive(Error, Debug)]
 pub enum ExportError {
+    #[error("Refusing to overwrite {path}: {found} Use --force to overwrite.")]
+    Conflict { path: String, found: String },
     #[error(transparent)]
     IOError(#[from] std::io::Error),
 }
@@ -111,11 +113,62 @@ fn render_ics(activities: &[&Activity]) -> String {
     rendered
 }
 
+fn entry_keys(format: &ExportFormat, content: &str) -> HashSet<String> {
+    match format {
+        ExportFormat::Ics => content
+            .lines()
+            .filter_map(|line| line.trim_end().strip_prefix("UID:"))
+            .map(str::to_string)
+            .collect(),
+        ExportFormat::Hledger => content
+            .lines()
+            .filter(|line| line.starts_with(|c: char| c.is_ascii_digit()))
+            .filter_map(|line| line.split_whitespace().next())
+            .map(str::to_string)
+            .collect(),
+    }
+}
+
+pub fn find_conflicts(
+    path: &Path,
+    format: &ExportFormat,
+    rendered: &str,
+) -> Result<Option<String>, ExportError> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let existing_content = fs::read_to_string(path)?;
+    if existing_content.trim().is_empty() || existing_content == rendered {
+        return Ok(None);
+    }
+    let existing = entry_keys(format, &existing_content);
+    let new = entry_keys(format, rendered);
+    let duplicated = existing.intersection(&new).sorted().join(", ");
+    let lost = existing.difference(&new).sorted().join(", ");
+    let mut problems = Vec::new();
+    if !duplicated.is_empty() {
+        problems.push(format!("it already contains {:}.", duplicated));
+    }
+    if !lost.is_empty() {
+        problems.push(format!("overwriting would lose {:}.", lost));
+    }
+    if problems.is_empty() {
+        problems.push("its content differs from this export.".to_string());
+    }
+    Ok(Some(problems.join(" ")))
+}
+
 pub fn write(
     path: &Path,
     format: &ExportFormat,
     rendered: &str,
 ) -> Result<(), ExportError> {
+        if let Some(found) = find_conflicts(path, format, rendered)? {
+            return Err(ExportError::Conflict {
+                path: path.display().to_string(),
+                found,
+            });
+        }
     fs::write(path, rendered)?;
     Ok(())
 }
