@@ -181,6 +181,11 @@ pub enum IxyError {
 
     #[error(transparent)]
     ActivityError(#[from] ActivityError),
+
+    #[error(transparent)]
+    ExportError(#[from] export::ExportError),
+}
+
 enum PostAction {
     Write,
     NoOp,

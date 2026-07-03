@@ -9,7 +9,7 @@ pub mod err {
         CommandFactory,
     };
 
-    use crate::{actions::IxyError, core::ActivityError, io::StorageError};
+    use crate::{actions::IxyError, core::ActivityError, export::ExportError, io::StorageError};
 
     use super::commands::Cli;
 
@@ -41,7 +41,15 @@ pub mod err {
         match err {
             IxyError::StorageError(err) => handle_storage_error(err),
             IxyError::ActivityError(err) => handle_acitivity_error(err),
+            IxyError::ExportError(err) => handle_export_error(err),
         }
+    }
+
+    fn handle_export_error(err: ExportError) -> clap::error::Error {
+        let cmd = Cli::command();
+        let mut clap_err = clap::Error::new(ErrorKind::ValueValidation).with_cmd(&cmd);
+        clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+        clap_err
     }
 
     fn handle_storage_error(err: StorageError) -> clap::error::Error {
