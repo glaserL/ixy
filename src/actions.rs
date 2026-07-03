@@ -1,4 +1,4 @@
-use crate::cli::commands::Commands;
+use crate::cli::commands::{Commands, ExportFormat};
 use crate::cli::views;
 use crate::core::{today, Activity, ActivityError};
 use crate::export;
@@ -42,6 +42,7 @@ fn summarize(activities: &[Activity], when: Option<Date>, depth: &Option<usize>)
 }
 fn export(
     activities: &[Activity],
+    format: &ExportFormat,
     from: Option<Date>,
     to: Option<Date>,
     filter: Option<&str>,
@@ -63,8 +64,8 @@ fn export(
             true
         })
         .collect();
-    let rendered = export::render_hledger(&selected);
     print!("{rendered}");
+    let rendered = export::render(format, &selected);
     Ok(())
 }
 fn start(
@@ -192,12 +193,14 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
             summarize(content.as_mut(), *when, depth);
             Ok(())
         Commands::Export {
+            format,
             from,
             to,
             filter,
         } => {
             export(
                 &content,
+                format,
                 *from,
                 *to,
                 filter.as_deref(),
