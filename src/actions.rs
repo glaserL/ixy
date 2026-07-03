@@ -181,32 +181,46 @@ pub enum IxyError {
 
     #[error(transparent)]
     ActivityError(#[from] ActivityError),
+enum PostAction {
+    Write,
+    NoOp,
 }
 pub fn run(command: &Commands) -> Result<(), IxyError> {
     let mut content = read_content()?;
-    match command {
+    let post_action: Result<PostAction, IxyError> = match command {
         Commands::Status => {
             status(&content);
-            Ok(())
+            Ok(PostAction::NoOp)
         }
         Commands::Do { name, since } => {
-            start(content.as_mut(), name.to_string(), *since, None, None)
+            start(content.as_mut(), name.to_string(), *since, None, None)?;
+            Ok(PostAction::Write)
         }
         Commands::Log { when, limit } => {
             print_log(&content, *when, limit);
-            Ok(())
+            Ok(PostAction::NoOp)
         }
-        Commands::End { ago, at } => end(content.as_mut(), *ago, *at),
+        Commands::End { ago, at } => {
+            end(content.as_mut(), *ago, *at)?;
+            Ok(PostAction::Write)
+        }
         Commands::Did {
             name,
             begin,
             end,
             duration,
-        } => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
-        Commands::Abort => abort(content.as_mut()),
+        } => {
+            start(content.as_mut(), name.to_string(), *begin, *end, *duration)?;
+            Ok(PostAction::Write)
+        }
+        Commands::Abort => {
+            abort(content.as_mut())?;
+            Ok(PostAction::Write)
+        }
         Commands::Summarize { when, depth } => {
             summarize(content.as_mut(), *when, depth);
-            Ok(())
+            Ok(PostAction::NoOp)
+        }
         Commands::Export {
             format,
             from,
@@ -224,8 +238,14 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
                 output.as_deref(),
                 *force,
             )?;
+            Ok(PostAction::NoOp)
         }
-    }?;
-    write_content(content)?;
+    };
+    match post_action {
+        Ok(PostAction::Write) => write_content(content)?,
+        Ok(PostAction::NoOp) => {}
+        Err(err) => return Err(err),
+    }
+
     Ok(())
 }
