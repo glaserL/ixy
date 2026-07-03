@@ -64,4 +64,29 @@ pub enum Commands {
         #[arg(short, long)]
         depth: Option<usize>,
     },
+    /// Export completed activities as an hledger timedot journal or an iCalendar file
+    Export {
+        /// Only include activities starting on or after this day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
+        #[arg(long, value_parser = parse_date)]
+        from: Option<Date>,
+        /// Only include activities starting on or before this day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
+        #[arg(long, value_parser = parse_date)]
+        to: Option<Date>,
+        /// Only include activities whose name starts with this prefix
+        #[arg(short, long)]
+        filter: Option<String>,
+        /// Write to this file instead of stdout
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Overwrite the output file even if that duplicates or loses entries
+        #[arg(long, requires = "output")]
+        force: bool,
+    },
+}
+#[derive(Clone, Copy, ValueEnum)]
+pub enum ExportFormat {
+    /// hledger timedot format
+    Hledger,
+    /// iCalendar (.ics) format
+    Ics,
 }

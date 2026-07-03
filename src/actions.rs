@@ -163,6 +163,17 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
         Commands::Summarize { when, depth } => {
             summarize(content.as_mut(), *when, depth);
             Ok(())
+        Commands::Export {
+            from,
+            to,
+            filter,
+        } => {
+            export(
+                &content,
+                *from,
+                *to,
+                filter.as_deref(),
+            )?;
         }
     }?;
     write_content(content)?;
