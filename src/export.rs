@@ -162,13 +162,16 @@ pub fn write(
     path: &Path,
     format: &ExportFormat,
     rendered: &str,
+    force: bool,
 ) -> Result<(), ExportError> {
+    if !force {
         if let Some(found) = find_conflicts(path, format, rendered)? {
             return Err(ExportError::Conflict {
                 path: path.display().to_string(),
                 found,
             });
         }
+    }
     fs::write(path, rendered)?;
     Ok(())
 }

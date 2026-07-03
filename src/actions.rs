@@ -42,6 +42,7 @@ fn summarize(activities: &[Activity], when: Option<Date>, depth: &Option<usize>)
 
     views::summary(&filtered, when)
 }
+#[allow(clippy::too_many_arguments)]
 fn export(
     activities: &[Activity],
     format: &ExportFormat,
@@ -49,6 +50,7 @@ fn export(
     to: Option<Date>,
     filter: Option<&str>,
     output: Option<&Path>,
+    force: bool,
 ) -> Result<(), export::ExportError> {
     let selected: Vec<&Activity> = activities
         .iter()
@@ -211,6 +213,7 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
             to,
             filter,
             output,
+            force,
         } => {
             export(
                 &content,
@@ -219,6 +222,7 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
                 *to,
                 filter.as_deref(),
                 output.as_deref(),
+                *force,
             )?;
         }
     }?;
