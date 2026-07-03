@@ -1,6 +1,7 @@
 use crate::cli::commands::Commands;
 use crate::cli::views;
 use crate::core::{today, Activity, ActivityError};
+use crate::export;
 use crate::io::{read_content, write_content, StorageError};
 use thiserror::Error;
 use time::{Date, Duration, OffsetDateTime};
@@ -38,6 +39,33 @@ fn summarize(activities: &[Activity], when: Option<Date>, depth: &Option<usize>)
     }
 
     views::summary(&filtered, when)
+}
+fn export(
+    activities: &[Activity],
+    from: Option<Date>,
+    to: Option<Date>,
+    filter: Option<&str>,
+) -> Result<(), export::ExportError> {
+    let selected: Vec<&Activity> = activities
+        .iter()
+        .filter(|a| {
+            let day = a.start.date();
+            if from.is_some_and(|from| day < from) || to.is_some_and(|to| day > to) {
+                return false;
+            }
+            if filter.is_some_and(|prefix| !a.name.starts_with(prefix)) {
+                return false;
+            }
+            if a.end.is_none() {
+                println!("[WARN] {:} is still in progress. Skipping.", a.name);
+                return false;
+            }
+            true
+        })
+        .collect();
+    let rendered = export::render_hledger(&selected);
+    print!("{rendered}");
+    Ok(())
 }
 fn start(
     activities: &mut Vec<Activity>,
