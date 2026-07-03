@@ -1,4 +1,8 @@
 use std::collections::{BTreeMap, HashSet};
+use std::fs;
+use std::path::Path;
+
+use itertools::Itertools;
 use thiserror::Error;
 use time::format_description::BorrowedFormatItem;
 use time::macros::format_description;
@@ -9,6 +13,10 @@ use crate::core::Activity;
 
 #[derive(Error, Debug)]
 pub enum ExportError {
+    #[error(transparent)]
+    IOError(#[from] std::io::Error),
+}
+
 pub fn render(format: &ExportFormat, activities: &[&Activity]) -> String {
     match format {
         ExportFormat::Hledger => render_hledger(activities),
@@ -103,4 +111,11 @@ fn render_ics(activities: &[&Activity]) -> String {
     rendered
 }
 
+pub fn write(
+    path: &Path,
+    format: &ExportFormat,
+    rendered: &str,
+) -> Result<(), ExportError> {
+    fs::write(path, rendered)?;
+    Ok(())
 }
