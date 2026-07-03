@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use crate::cli::commands::{Commands, ExportFormat};
 use crate::cli::views;
 use crate::core::{today, Activity, ActivityError};
@@ -46,6 +48,7 @@ fn export(
     from: Option<Date>,
     to: Option<Date>,
     filter: Option<&str>,
+    output: Option<&Path>,
 ) -> Result<(), export::ExportError> {
     let selected: Vec<&Activity> = activities
         .iter()
@@ -64,8 +67,18 @@ fn export(
             true
         })
         .collect();
-    print!("{rendered}");
     let rendered = export::render(format, &selected);
+    match output {
+        None => print!("{rendered}"),
+        Some(path) => {
+            export::write(path, format, &rendered, force)?;
+            println!(
+                "Exported {:} activities to {:}",
+                selected.len(),
+                path.display()
+            );
+        }
+    }
     Ok(())
 }
 fn start(
@@ -197,6 +210,7 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
             from,
             to,
             filter,
+            output,
         } => {
             export(
                 &content,
@@ -204,6 +218,7 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
                 *from,
                 *to,
                 filter.as_deref(),
+                output.as_deref(),
             )?;
         }
     }?;
