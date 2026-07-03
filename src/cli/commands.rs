@@ -1,5 +1,5 @@
 use super::parse::{parse_date, parse_duration, parse_offsetdatetime};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
 use time::{Date, Duration, OffsetDateTime};
 
@@ -66,6 +66,9 @@ pub enum Commands {
     },
     /// Export completed activities as an hledger timedot journal or an iCalendar file
     Export {
+        /// The output format
+        #[arg(value_enum)]
+        format: ExportFormat,
         /// Only include activities starting on or after this day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
         #[arg(long, value_parser = parse_date)]
         from: Option<Date>,
