@@ -299,3 +299,145 @@ fn summarize_on_empty_day_does_not_show_table() {
         .stdout(predicate::str::contains("---").not())
         .stdout(predicate::str::contains("▬").not());
 }
+
+#[test]
+fn export_hledger_groups_activities_by_day() {
+    let runner = TestRunner::new();
+    runner
+        .did("one", Some("00:15"), Some("00:30"), None)
+        .unwrap()
+        .success();
+    runner
+        .did("one", Some("00:35"), Some("00:40"), None)
+        .unwrap()
+        .success();
+    runner
+        .export("hledger", &[])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("one"))
+        .stdout(predicate::str::contains("20m"));
+}
+#[test]
+fn export_filters_by_name_prefix() {
+    let runner = TestRunner::new();
+    runner
+        .did("project:task", Some("00:15"), Some("00:30"), None)
+        .unwrap()
+        .success();
+    runner
+        .did("break", Some("00:35"), Some("00:40"), None)
+        .unwrap()
+        .success();
+    runner
+        .export("hledger", &["--filter", "project"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("project:task"))
+        .stdout(predicate::str::contains("break").not());
+}
+#[test]
+fn export_filters_by_date_range() {
+    let runner = TestRunner::new();
+    runner
+        .did("one", Some("00:15"), Some("00:30"), None)
+        .unwrap()
+        .success();
+    runner
+        .export("hledger", &["--from", "yesterday", "--to", "yesterday"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("one").not());
+    runner
+        .export("hledger", &["--from", "today"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("one"));
+}
+#[test]
+fn export_ics_renders_events() {
+    let runner = TestRunner::new();
+    runner
+        .did("meeting", Some("00:15"), Some("00:30"), None)
+        .unwrap()
+        .success();
+    runner
+        .export("ics", &[])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("BEGIN:VCALENDAR"))
+        .stdout(predicate::str::contains("BEGIN:VEVENT"))
+        .stdout(predicate::str::contains("SUMMARY:meeting"))
+        .stdout(predicate::str::contains("UID:"))
+        .stdout(predicate::str::contains("END:VCALENDAR"));
+}
+#[test]
+fn export_ics_is_deterministic() {
+    let runner = TestRunner::new();
+    runner
+        .did("meeting", Some("00:15"), Some("00:30"), None)
+        .unwrap()
+        .success();
+    let first = runner.export("ics", &[]).unwrap().success();
+    let first = first.get_output().stdout.clone();
+    let second = runner.export("ics", &[]).unwrap().success();
+    let second = second.get_output().stdout.clone();
+    assert_eq!(first, second);
+}
+#[test]
+fn export_skips_running_activity() {
+    let runner = TestRunner::new();
+    runner.start("running", None).unwrap().success();
+    runner
+        .export("ics", &[])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("still in progress"))
+        .stdout(predicate::str::contains("SUMMARY:running").not());
+}
+#[test]
+fn export_to_file_detects_conflicts_and_force_overwrites() {
+    let runner = TestRunner::new();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("out.ics");
+    let path = path.to_str().unwrap();
+    runner
+        .did("one", Some("00:15"), Some("00:30"), None)
+        .unwrap()
+        .success();
+    runner
+        .export("ics", &["-o", path])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Exported 1 activities"));
+    // Re-exporting identical content is not a conflict.
+    runner
+        .export("ics", &["-o", path])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Exported 1 activities"));
+    runner
+        .did("two", Some("00:35"), Some("00:40"), None)
+        .unwrap()
+        .success();
+    runner
+        .export("ics", &["-o", path])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("already contains"))
+        .stdout(predicate::str::contains("Use --force"));
+    runner
+        .export("ics", &["-o", path, "--force"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Exported 2 activities"));
+}
+#[test]
+fn export_force_requires_output() {
+    let runner = TestRunner::new();
+    runner
+        .export("ics", &["--force"])
+        .unwrap()
+        .failure()
+        .stderr(predicate::str::contains("--output"));
+}

@@ -33,12 +33,7 @@ impl fmt::Display for Activity {
         write!(f, "{: >11} | {}", duration_fmt, self.name)
     }
 }
-pub fn fmt_duration(d: time::Duration) -> String {
-    let hours = d.whole_hours();
-    let minutes = d.whole_minutes() - hours * 60;
-    let seconds = d.whole_seconds() - minutes * 60 - hours * 60 * 60;
-    
-
+pub fn fmt_hours_minutes_seconds(hours: i64, minutes: i64, seconds: i64) -> String {
     if hours > 0 && seconds == 0 {
         format!("{}h{}m", hours, minutes)
     } else if hours > 0 {
@@ -50,4 +45,11 @@ pub fn fmt_duration(d: time::Duration) -> String {
     } else {
         "<1m".to_string()
     }
+}
+pub fn fmt_duration(d: time::Duration) -> String {
+    let hours = d.whole_hours();
+    let minutes = d.whole_minutes() - hours * 60;
+    let seconds = d.whole_seconds() - minutes * 60 - hours * 60 * 60;
+
+    fmt_hours_minutes_seconds(hours, minutes, seconds)
 }

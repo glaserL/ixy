@@ -1,6 +1,7 @@
 use super::parse::{parse_date, parse_duration, parse_offsetdatetime};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
+use std::path::PathBuf;
 use time::{Date, Duration, OffsetDateTime};
 
 #[derive(Parser, Debug)]
@@ -64,4 +65,32 @@ pub enum Commands {
         #[arg(short, long)]
         depth: Option<usize>,
     },
+    /// Export completed activities as an hledger timedot journal or an iCalendar file
+    Export {
+        /// The output format
+        #[arg(value_enum)]
+        format: ExportFormat,
+        /// Only include activities starting on or after this day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
+        #[arg(long, value_parser = parse_date)]
+        from: Option<Date>,
+        /// Only include activities starting on or before this day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
+        #[arg(long, value_parser = parse_date)]
+        to: Option<Date>,
+        /// Only include activities whose name starts with this prefix
+        #[arg(short, long)]
+        filter: Option<String>,
+        /// Write to this file instead of stdout
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Overwrite the output file even if that duplicates or loses entries
+        #[arg(long, requires = "output")]
+        force: bool,
+    },
+}
+#[derive(Clone, Copy, ValueEnum)]
+pub enum ExportFormat {
+    /// hledger timedot format
+    Hledger,
+    /// iCalendar (.ics) format
+    Ics,
 }

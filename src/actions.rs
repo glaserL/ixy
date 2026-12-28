@@ -1,6 +1,9 @@
-use crate::cli::commands::Commands;
+use std::path::Path;
+
+use crate::cli::commands::{Commands, ExportFormat};
 use crate::cli::views;
 use crate::core::{today, Activity, ActivityError};
+use crate::export;
 use crate::io::{read_content, write_content, StorageError};
 use thiserror::Error;
 use time::{Date, Duration, OffsetDateTime};
@@ -38,6 +41,47 @@ fn summarize(activities: &[Activity], when: Option<Date>, depth: &Option<usize>)
     }
 
     views::summary(&filtered, when)
+}
+#[allow(clippy::too_many_arguments)]
+fn export(
+    activities: &[Activity],
+    format: &ExportFormat,
+    from: Option<Date>,
+    to: Option<Date>,
+    filter: Option<&str>,
+    output: Option<&Path>,
+    force: bool,
+) -> Result<(), export::ExportError> {
+    let selected: Vec<&Activity> = activities
+        .iter()
+        .filter(|a| {
+            let day = a.start.date();
+            if from.is_some_and(|from| day < from) || to.is_some_and(|to| day > to) {
+                return false;
+            }
+            if filter.is_some_and(|prefix| !a.name.starts_with(prefix)) {
+                return false;
+            }
+            if a.end.is_none() {
+                println!("[WARN] {:} is still in progress. Skipping.", a.name);
+                return false;
+            }
+            true
+        })
+        .collect();
+    let rendered = export::render(format, &selected);
+    match output {
+        None => print!("{rendered}"),
+        Some(path) => {
+            export::write(path, format, &rendered, force)?;
+            println!(
+                "Exported {:} activities to {:}",
+                selected.len(),
+                path.display()
+            );
+        }
+    }
+    Ok(())
 }
 fn start(
     activities: &mut Vec<Activity>,
@@ -137,34 +181,76 @@ pub enum IxyError {
 
     #[error(transparent)]
     ActivityError(#[from] ActivityError),
+
+    #[error(transparent)]
+    ExportError(#[from] export::ExportError),
+}
+
+enum PostAction {
+    Write,
+    NoOp,
 }
 pub fn run(command: &Commands) -> Result<(), IxyError> {
     let mut content = read_content()?;
-    match command {
+    let post_action: Result<PostAction, IxyError> = match command {
         Commands::Status => {
             status(&content);
-            Ok(())
+            Ok(PostAction::NoOp)
         }
         Commands::Do { name, since } => {
-            start(content.as_mut(), name.to_string(), *since, None, None)
+            start(content.as_mut(), name.to_string(), *since, None, None)?;
+            Ok(PostAction::Write)
         }
         Commands::Log { when, limit } => {
             print_log(&content, *when, limit);
-            Ok(())
+            Ok(PostAction::NoOp)
         }
-        Commands::End { ago, at } => end(content.as_mut(), *ago, *at),
+        Commands::End { ago, at } => {
+            end(content.as_mut(), *ago, *at)?;
+            Ok(PostAction::Write)
+        }
         Commands::Did {
             name,
             begin,
             end,
             duration,
-        } => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
-        Commands::Abort => abort(content.as_mut()),
+        } => {
+            start(content.as_mut(), name.to_string(), *begin, *end, *duration)?;
+            Ok(PostAction::Write)
+        }
+        Commands::Abort => {
+            abort(content.as_mut())?;
+            Ok(PostAction::Write)
+        }
         Commands::Summarize { when, depth } => {
             summarize(content.as_mut(), *when, depth);
-            Ok(())
+            Ok(PostAction::NoOp)
         }
-    }?;
-    write_content(content)?;
+        Commands::Export {
+            format,
+            from,
+            to,
+            filter,
+            output,
+            force,
+        } => {
+            export(
+                &content,
+                format,
+                *from,
+                *to,
+                filter.as_deref(),
+                output.as_deref(),
+                *force,
+            )?;
+            Ok(PostAction::NoOp)
+        }
+    };
+    match post_action {
+        Ok(PostAction::Write) => write_content(content)?,
+        Ok(PostAction::NoOp) => {}
+        Err(err) => return Err(err),
+    }
+
     Ok(())
 }
