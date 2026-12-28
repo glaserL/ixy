@@ -142,7 +142,7 @@ pub fn log(activities: &[Activity], indices: Vec<usize>, when: Option<Date>) {
         } else {
             display_day(curr.start);
         }
-        println!("{:}", fmt_activity(curr));
+        println!("{:}", fmt_activity(curr, activities.len() - 1 - *ele));
     }
 }
 fn render_name_duration_total(
