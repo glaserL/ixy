@@ -1,6 +1,7 @@
 mod actions;
 mod cli;
 mod io;
+mod tui;
 use actions::IxyError;
 use clap::{Command, CommandFactory, Parser};
 use clap_complete::{generate, Generator};

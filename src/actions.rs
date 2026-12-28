@@ -2,6 +2,7 @@ use crate::cli::commands::Commands;
 use crate::cli::views;
 use crate::core::{today, Activity, ActivityError};
 use crate::io::{read_content, write_content, StorageError};
+use crate::tui;
 use crate::core::TimeAmendment;
 use thiserror::Error;
 use time::{Date, Duration, OffsetDateTime};
@@ -156,6 +157,10 @@ pub enum IxyError {
 
     #[error(transparent)]
     ActivityError(#[from] ActivityError),
+
+    #[error(transparent)]
+    TuiError(#[from] tui::TuiError),
+}
 }
 pub fn run(command: &Commands) -> Result<(), IxyError> {
     let mut content = read_content()?;
@@ -184,6 +189,13 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
         Commands::Abort => {
             abort(content.as_mut())?;
             Ok(PostAction::Write)
+        }
+        Commands::Edit => {
+            if tui::run(content.as_mut())? {
+                Ok(PostAction::Write)
+            } else {
+                Ok(PostAction::NoOp)
+            }
         }
         Commands::Amend {
             index,

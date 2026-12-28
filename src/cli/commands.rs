@@ -59,6 +59,8 @@ pub enum Commands {
         #[arg(short, long="for", value_parser = parse_duration, conflicts_with = "end")]
         duration: Option<Duration>,
     },
+    /// Interactively browse and edit activities
+    Edit,
     /// Modify a recorded activity (index as shown by `log`, 0 = most recent)
     #[command(group(ArgGroup::new("amendment").required(true).multiple(true).args(["name", "start", "end"])))]
     Amend {
