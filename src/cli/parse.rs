@@ -3,7 +3,7 @@ use time::{macros::format_description, Date, Duration, OffsetDateTime, Time};
 
 use regex::Regex;
 
-use crate::core::today;
+use crate::core::{today, TimeAmendment};
 
 const REGEX: &str =
     r"^((?<h>\d+)(h|hour|hours))?((?<m>\d+)(m|min|minutes))?((?<s>\d+)(s|sec|second|seconds))?$";
@@ -54,6 +54,26 @@ pub fn parse_offsetdatetime(arg: &str) -> Result<OffsetDateTime, TimeArgumentPar
     let time = Time::parse(arg, &my_format)?;
     let today = OffsetDateTime::now_utc();
     Ok(today.replace_time(time))
+}
+
+pub fn parse_time_amendment(arg: &str) -> Result<TimeAmendment, TimeArgumentParseError> {
+    let relative_duration = |rest: &str| {
+        if rest.is_empty() {
+            return Err(TimeArgumentParseError::InvalidDuration {
+                duration: arg.to_string(),
+            });
+        }
+        parse_duration(rest)
+    };
+    if let Some(rest) = arg.strip_prefix('+') {
+        return Ok(TimeAmendment::Relative(relative_duration(rest)?));
+    }
+    if let Some(rest) = arg.strip_prefix('-') {
+        return Ok(TimeAmendment::Relative(-relative_duration(rest)?));
+    }
+    let my_format = format_description!("[hour padding:None]:[minute]");
+    let time = Time::parse(arg, &my_format)?;
+    Ok(TimeAmendment::Absolute(time))
 }
 
 pub fn parse_date(arg: &str) -> Result<Date, TimeArgumentParseError> {
@@ -142,6 +162,31 @@ mod tests {
                 .previous_day()
                 .expect("You reached the big bang?")
         );
+    }
+    #[test]
+    fn amendment_absolute() {
+        let result = parse_time_amendment("13:20");
+        assert_eq!(result, Ok(TimeAmendment::Absolute(time!(13:20))));
+    }
+    #[test]
+    fn amendment_absolute_single_digit_hour() {
+        let result = parse_time_amendment("9:05");
+        assert_eq!(result, Ok(TimeAmendment::Absolute(time!(9:05))));
+    }
+    #[test]
+    fn amendment_relative_negative() {
+        let result = parse_time_amendment("-3h");
+        assert_eq!(result, Ok(TimeAmendment::Relative(Duration::hours(-3))));
+    }
+    #[test]
+    fn amendment_relative_positive() {
+        let result = parse_time_amendment("+30min");
+        assert_eq!(result, Ok(TimeAmendment::Relative(Duration::minutes(30))));
+    }
+    #[test]
+    fn amendment_invalid_fails() {
+        assert!(parse_time_amendment("-").is_err());
+        assert!(parse_time_amendment("nonsense").is_err());
     }
     #[test]
     fn empty_fails() -> Result<(), String> {

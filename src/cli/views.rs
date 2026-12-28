@@ -142,7 +142,7 @@ pub fn log(activities: &[Activity], indices: Vec<usize>, when: Option<Date>) {
         } else {
             display_day(curr.start);
         }
-        println!("{:}", fmt_activity(curr));
+        println!("{:}", fmt_activity(curr, activities.len() - 1 - *ele));
     }
 }
 fn render_name_duration_total(
@@ -171,6 +171,10 @@ pub fn start(activities: &[Activity], new: &Activity) {
 pub fn ended(activities: &[Activity], index: usize) {
     let rendered = render_name_duration_total(activities, &activities[index], "Finished: ");
     println!("{:}", rendered);
+}
+
+pub fn amended(activity: &Activity, index: usize) {
+    println!("Amended: {:}", fmt_activity(activity, index));
 }
 
 pub fn abort(activities: &[Activity], activity: &Activity) {

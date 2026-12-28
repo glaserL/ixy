@@ -13,12 +13,12 @@ pub fn bold(value: &str) -> String {
 pub fn underline(value: &str) -> String {
     color_str(value, "4")
 }
-pub fn fmt_activity(a: &Activity) -> String {
+pub fn fmt_activity(a: &Activity, index: usize) -> String {
     let dur = fmt_duration(Activity::duration(a));
     let dur = bold(&dur);
     let start = format_time(Some(a.start));
     let end = format_time(a.end);
-    format!("{start}-{end} | {dur:>17} | {:}", a.name)
+    format!("[{index:>3}] {start}-{end} | {dur:>17} | {:}", a.name)
 }
 pub fn format_time(a: Option<OffsetDateTime>) -> String {
     match a {

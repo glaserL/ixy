@@ -2,6 +2,7 @@ use crate::cli::commands::Commands;
 use crate::cli::views;
 use crate::core::{today, Activity, ActivityError};
 use crate::io::{read_content, write_content, StorageError};
+use crate::core::TimeAmendment;
 use thiserror::Error;
 use time::{Date, Duration, OffsetDateTime};
 
@@ -115,6 +116,26 @@ fn print_log(activities: &[Activity], when: Option<Date>, limit: &usize) {
     views::log(activities, indices, when)
 }
 
+fn amend(
+    activities: &mut [Activity],
+    index: usize,
+    name: Option<&str>,
+    start: Option<TimeAmendment>,
+    end: Option<TimeAmendment>,
+) -> Result<(), ActivityError> {
+    let count = activities.len();
+    let position = count
+        .checked_sub(index + 1)
+        .ok_or(ActivityError::IndexOutOfRange { index, count })?;
+    let activity = &mut activities[position];
+    activity.amend(start, end)?;
+    if let Some(name) = name {
+        activity.name = name.to_string();
+    }
+    views::amended(activity, index);
+    Ok(())
+}
+
 fn abort(activities: &mut Vec<Activity>) -> Result<(), ActivityError> {
     let last = activities.last();
     match last {
@@ -158,8 +179,23 @@ pub fn run(command: &Commands) -> Result<(), IxyError> {
             begin,
             end,
             duration,
-        } => start(content.as_mut(), name.to_string(), *begin, *end, *duration),
-        Commands::Abort => abort(content.as_mut()),
+        } => {
+            start(content.as_mut(), name.to_string(), *begin, *end, *duration)?;
+            Ok(PostAction::Write)
+        }
+        Commands::Abort => {
+            abort(content.as_mut())?;
+            Ok(PostAction::Write)
+        }
+        Commands::Amend {
+            index,
+            name,
+            start,
+            end,
+        } => {
+            amend(content.as_mut(), *index, name.as_deref(), *start, *end)?;
+            Ok(PostAction::Write)
+        }
         Commands::Summarize { when, depth } => {
             summarize(content.as_mut(), *when, depth);
             Ok(())

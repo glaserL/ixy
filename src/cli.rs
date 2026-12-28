@@ -35,6 +35,12 @@ pub mod err {
             ActivityError::StarttimeInFuture { .. } => {
                 clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
             }
+            ActivityError::IndexOutOfRange { .. } => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
+            ActivityError::NoEndTimeToAmend { .. } => {
+                clap_err.insert(ContextKind::Custom, ContextValue::String(err.to_string()));
+            }
         };
         clap_err
     }
