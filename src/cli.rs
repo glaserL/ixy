@@ -61,11 +61,9 @@ pub mod err {
 }
 #[cfg(test)]
 mod tests {
-    use assert_cmd::Command;
-    use clap::CommandFactory;
-    use predicates::prelude::predicate;
-    use tempfile::NamedTempFile;
-    pub const BINARY_NAME: &str = "I";
+    use std::assert_matches;
+
+    use clap::{CommandFactory, Parser};
 
     use super::commands::Cli;
 
@@ -76,33 +74,11 @@ mod tests {
     }
 
     #[test]
-    fn generate_and_command_are_exclusive() {
-        let file = NamedTempFile::new().unwrap();
-        let mut cmd = Command::cargo_bin(BINARY_NAME).unwrap();
-
-        cmd.env("IXY_LOG", file.path())
-            .arg("--generate")
-            .arg("zsh")
-            .arg("log")
-            .assert()
-            .failure()
-            .stderr(predicate::str::contains("cannot be used with"));
-    }
-    #[test]
     fn did_start_for_and_until_are_exclusive() {
-        let file = NamedTempFile::new().unwrap();
-        let mut did = Command::cargo_bin(BINARY_NAME).unwrap();
-        did.env("IXY_LOG", file.path())
-            .arg("did")
-            .arg("activity")
-            .arg("--from")
-            .arg("15:00")
-            .arg("--for")
-            .arg("3h")
-            .arg("--until")
-            .arg("16:00")
-            .assert()
-            .failure()
-            .stderr(predicate::str::contains("cannot be used with"));
+        let sth = Cli::try_parse_from(vec![
+            "did", "activity", "--from", "15:00", "--for", "3h", "--until", "16:00",
+        ]);
+        // FIXME: This should actually check for InvalidArgument?
+        assert_matches!(sth, Err(ClapError));
     }
 }

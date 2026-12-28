@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use clap_complete::Shell;
 use time::{Date, Duration, OffsetDateTime};
 
-#[derive(Parser)]
+#[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct Cli {
@@ -14,7 +14,7 @@ pub struct Cli {
     pub command: Option<Commands>,
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Debug)]
 pub enum Commands {
     /// Shows current activity
     Status,
