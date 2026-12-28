@@ -1,5 +1,6 @@
-use super::parse::{parse_date, parse_duration, parse_offsetdatetime};
-use clap::{Parser, Subcommand};
+use super::parse::{parse_date, parse_duration, parse_offsetdatetime, parse_time_amendment};
+use crate::core::TimeAmendment;
+use clap::{ArgGroup, Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
 use time::{Date, Duration, OffsetDateTime};
 
@@ -54,6 +55,21 @@ pub enum Commands {
 
         #[arg(short, long="for", value_parser = parse_duration, conflicts_with = "end")]
         duration: Option<Duration>,
+    },
+    /// Modify a recorded activity (index as shown by `log`, 0 = most recent)
+    #[command(group(ArgGroup::new("amendment").required(true).multiple(true).args(["name", "start", "end"])))]
+    Amend {
+        /// The index of the activity to modify, as shown by `log`
+        index: usize,
+        /// New name for the activity
+        #[arg(short, long)]
+        name: Option<String>,
+        /// New start time: absolute 'HH:MM' (keeps the original date) or relative '+30min'/'-3h'
+        #[arg(long, value_parser = parse_time_amendment, allow_hyphen_values = true)]
+        start: Option<TimeAmendment>,
+        /// New end time: same syntax as --start
+        #[arg(long, value_parser = parse_time_amendment, allow_hyphen_values = true)]
+        end: Option<TimeAmendment>,
     },
     /// Summarize activities on a day by duration
     Summarize {

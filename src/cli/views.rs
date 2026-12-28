@@ -173,6 +173,10 @@ pub fn ended(activities: &[Activity], index: usize) {
     println!("{:}", rendered);
 }
 
+pub fn amended(activity: &Activity, index: usize) {
+    println!("Amended: {:}", fmt_activity(activity, index));
+}
+
 pub fn abort(activities: &[Activity], activity: &Activity) {
     let rendered = render_name_duration_total(activities, activity, "Aborted: ");
     println!("{:}", rendered);

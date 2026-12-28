@@ -80,6 +80,15 @@ impl TestRunner {
         Ok(extend_opt(base, "--ago", ago).assert())
     }
 
+    pub fn amend(&self, index: &str, args: &[&str]) -> Result<Assert, CargoError> {
+        let mut command = create_command().unwrap();
+        let base = command
+            .env("IXY_LOG", self.file.path())
+            .arg("amend")
+            .arg(index);
+        Ok(base.args(args).assert())
+    }
+
     pub fn did(
         &self,
         name: &str,

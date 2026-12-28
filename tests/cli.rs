@@ -287,3 +287,104 @@ fn summarize_on_empty_day_does_not_show_table() {
         .stdout(predicate::str::contains("---").not())
         .stdout(predicate::str::contains("▬").not());
 }
+#[test]
+fn amend_renames_activity() {
+    let runner = TestRunner::new();
+    runner
+        .did("tpyo", Some("10:00"), Some("11:00"), None)
+        .unwrap()
+        .success();
+    runner
+        .amend("0", &["--name", "typo"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("Amended"));
+    runner
+        .log(None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("typo"))
+        .stdout(predicate::str::contains("tpyo").not());
+}
+#[test]
+fn amend_sets_absolute_end_time() {
+    let runner = TestRunner::new();
+    runner
+        .did("activity", Some("10:00"), Some("11:00"), None)
+        .unwrap()
+        .success();
+    runner.amend("0", &["--end", "12:00"]).unwrap().success();
+    runner
+        .log(None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("10:00-12:00"));
+}
+#[test]
+fn amend_shifts_start_relative() {
+    let runner = TestRunner::new();
+    runner
+        .did("activity", Some("10:00"), Some("11:00"), None)
+        .unwrap()
+        .success();
+    runner.amend("0", &["--start=-1h"]).unwrap().success();
+    runner
+        .log(None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("9:00-11:00"));
+}
+#[test]
+fn amend_end_before_start_is_rejected() {
+    let runner = TestRunner::new();
+    runner
+        .did("activity", Some("10:00"), Some("11:00"), None)
+        .unwrap()
+        .success();
+    runner
+        .amend("0", &["--end", "9:00"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("end time is before the start time"));
+    runner
+        .log(None)
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("10:00-11:00"));
+}
+#[test]
+fn amend_index_out_of_range() {
+    let runner = TestRunner::new();
+    runner
+        .did("activity", Some("10:00"), Some("11:00"), None)
+        .unwrap()
+        .success();
+    runner
+        .amend("99", &["--name", "x"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("No activity at index 99"));
+}
+#[test]
+fn amend_end_of_running_activity_fails() {
+    let runner = TestRunner::new();
+    runner.start("activity", None).unwrap().success();
+    runner
+        .amend("0", &["--end", "12:00"])
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("still running"));
+}
+#[test]
+fn amend_requires_at_least_one_change() {
+    let runner = TestRunner::new();
+    runner
+        .did("activity", Some("10:00"), Some("11:00"), None)
+        .unwrap()
+        .success();
+    runner
+        .amend("0", &[])
+        .unwrap()
+        .failure()
+        .stderr(predicate::str::contains("required"));
+}
