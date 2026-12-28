@@ -95,7 +95,8 @@ fn end_with_invalid_duration() {
     runner
         .end(None, Some("5min"))
         .unwrap()
-        .success()
+        .failure()
+        .code(1)
         .stdout(predicate::str::contains(
             "The end time is before the start time",
         ));
@@ -107,7 +108,8 @@ fn end_with_invalid_time() {
     runner
         .end(Some("0:00"), None)
         .unwrap()
-        .success()
+        .failure()
+        .code(1)
         .stdout(predicate::str::contains(
             "The end time is before the start time",
         ));
@@ -144,7 +146,8 @@ fn add_while_running_fails() {
     runner
         .start("will_fail", None)
         .unwrap()
-        .success()
+        .failure()
+        .code(1)
         .stdout(predicate::str::contains(
             "Another activity is currently active:",
         ));
@@ -259,7 +262,8 @@ fn abort_not_running_does_nothing() {
     runner
         .abort()
         .unwrap()
-        .success()
+        .failure()
+        .code(1)
         .stdout(predicate::str::contains(
             "There is no activity running, currently.",
         ));
@@ -298,4 +302,68 @@ fn summarize_on_empty_day_does_not_show_table() {
         .success()
         .stdout(predicate::str::contains("---").not())
         .stdout(predicate::str::contains("▬").not());
+}
+#[test]
+fn end_not_running_fails() {
+    let runner = TestRunner::new();
+    runner
+        .end(None, None)
+        .unwrap()
+        .failure()
+        .code(1)
+        .stdout(predicate::str::contains(
+            "There is no activity running, currently.",
+        ));
+}
+#[test]
+fn did_with_unsupported_parameters_fails() {
+    let runner = TestRunner::new();
+    runner
+        .did("activity", None, Some("16:00"), None)
+        .unwrap()
+        .failure()
+        .code(1)
+        .stdout(predicate::str::contains(
+            "Unsupported combination of parameters",
+        ));
+}
+#[test]
+fn invalid_log_file_fails() {
+    let mut command = create_command().unwrap();
+    let mut file = NamedTempFile::new().unwrap();
+    file.write_all(b"not valid json").unwrap();
+
+    command
+        .env("IXY_LOG", file.path())
+        .arg("log")
+        .assert()
+        .failure()
+        .code(1);
+}
+#[test]
+fn unreadable_log_path_fails() {
+    let mut command = create_command().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let missing_path = dir.path().join("nonexistent_dir").join("log.json");
+
+    command
+        .env("IXY_LOG", &missing_path)
+        .arg("log")
+        .assert()
+        .failure()
+        .code(1);
+}
+#[test]
+fn invalid_cli_arguments_exit_with_usage_code() {
+    let mut command = create_command().unwrap();
+    let file = NamedTempFile::new().unwrap();
+
+    command
+        .env("IXY_LOG", file.path())
+        .args([
+            "did", "activity", "--from", "15:00", "--for", "3h", "--until", "16:00",
+        ])
+        .assert()
+        .failure()
+        .code(2);
 }
