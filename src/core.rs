@@ -23,6 +23,18 @@ pub enum ActivityError {
     },
     #[error("Unsupported combination of parameters for new")]
     UnknownParameters,
+    #[error("No activity at index {index}. Valid indices: 0..{count}.")]
+    IndexOutOfRange { index: usize, count: usize },
+    #[error("'{name}' is still running and has no end time to amend. End it first.")]
+    NoEndTimeToAmend { name: String },
+}
+
+/// A change to a start or end time: either an absolute time of day
+/// (keeping the original date) or a signed shift relative to the current value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TimeAmendment {
+    Absolute(time::Time),
+    Relative(Duration),
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
@@ -82,6 +94,38 @@ impl Activity {
             start: now,
             end: None,
         })
+    }
+    pub fn amend(
+        &mut self,
+        start: Option<TimeAmendment>,
+        end: Option<TimeAmendment>,
+    ) -> Result<(), ActivityError> {
+        let new_start = match start {
+            Some(TimeAmendment::Absolute(t)) => self.start.replace_time(t),
+            Some(TimeAmendment::Relative(d)) => self.start + d,
+            None => self.start,
+        };
+        let new_end = match (end, self.end) {
+            (Some(_), None) => {
+                return Err(ActivityError::NoEndTimeToAmend {
+                    name: self.name.clone(),
+                })
+            }
+            (Some(TimeAmendment::Absolute(t)), Some(e)) => Some(e.replace_time(t)),
+            (Some(TimeAmendment::Relative(d)), Some(e)) => Some(e + d),
+            (None, e) => e,
+        };
+        if let Some(e) = new_end {
+            if e <= new_start {
+                return Err(ActivityError::EndtimeBeforeStarttime {
+                    endtime: e,
+                    starttime: new_start,
+                });
+            }
+        }
+        self.start = new_start;
+        self.end = new_end;
+        Ok(())
     }
     pub fn duration(&self) -> time::Duration {
         match self.end {
