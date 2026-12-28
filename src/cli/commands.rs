@@ -27,6 +27,9 @@ pub enum Commands {
         /// The maximum number of lines to show. Prints all entries if limit set to 0.
         #[arg(short, long, default_value_t = 25)]
         limit: usize,
+        /// Only show activities whose name starts with this prefix
+        #[arg(short, long)]
+        filter: Option<String>,
     },
     /// Start recording an acitivity
     Do {

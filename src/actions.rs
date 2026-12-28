@@ -98,16 +98,14 @@ fn end(
     }
 }
 
-fn print_log(activities: &[Activity], when: Option<Date>, limit: &usize) {
-    let mut indices: Vec<usize> = match when {
-        Some(when) => activities
-            .iter()
-            .filter(|a| a.start.date() == when)
-            .enumerate()
-            .map(|(i, _)| i)
-            .collect(),
-        None => activities.iter().enumerate().map(|(i, _)| i).collect(),
-    };
+fn print_log(activities: &[Activity], when: Option<Date>, limit: &usize, filter: Option<&str>) {
+    let mut indices: Vec<usize> = activities
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| when.is_none_or(|when| a.start.date() == when))
+        .filter(|(_, a)| filter.is_none_or(|prefix| a.name.starts_with(prefix)))
+        .map(|(i, _)| i)
+        .collect();
     if *limit > 0 {
         let limit = std::cmp::min(*limit, indices.len());
         indices = indices[indices.len() - limit..].to_vec();
