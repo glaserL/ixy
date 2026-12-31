@@ -35,9 +35,12 @@ impl fmt::Display for Activity {
 }
 pub fn fmt_duration(d: time::Duration) -> String {
     let hours = d.whole_hours();
+    if hours > 0 && d == time::Duration::hours(hours) {
+        return format!("{hours}h");
+    }
+
     let minutes = d.whole_minutes() - hours * 60;
     let seconds = d.whole_seconds() - minutes * 60 - hours * 60 * 60;
-    
 
     if hours > 0 && seconds == 0 {
         format!("{}h{}m", hours, minutes)
@@ -49,5 +52,24 @@ pub fn fmt_duration(d: time::Duration) -> String {
         format!("{}m{}s", minutes, seconds)
     } else {
         "<1m".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fmt_duration;
+    use time::Duration;
+
+    #[test]
+    fn omits_zero_minutes_for_whole_hours() {
+        assert_eq!(fmt_duration(Duration::hours(3)), "3h");
+    }
+
+    #[test]
+    fn preserves_other_duration_formats() {
+        let hours = Duration::hours(3);
+        assert_eq!(fmt_duration(hours + Duration::SECOND), "3h0m1s");
+        assert_eq!(fmt_duration(hours + Duration::MINUTE), "3h1m");
+        assert_eq!(fmt_duration(Duration::seconds(59)), "<1m");
     }
 }
