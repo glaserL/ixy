@@ -57,7 +57,6 @@ pub fn parse_offsetdatetime(arg: &str) -> Result<OffsetDateTime, TimeArgumentPar
 }
 
 pub fn parse_date(arg: &str) -> Result<Date, TimeArgumentParseError> {
-    let my_format = format_description!(version = 2, "[day].[month][optional [.[year]]]");
     let arg = arg.to_lowercase();
     if arg.contains("today") {
         return Ok(today());
@@ -66,8 +65,13 @@ pub fn parse_date(arg: &str) -> Result<Date, TimeArgumentParseError> {
         let today = today();
         return Ok(today.previous_day().expect("Was the big bang today?"));
     }
-    let parsed = Date::parse(&arg, &my_format)?;
-    Ok(parsed)
+    // Keep dd-mm-yyyy fixed-width since `time` also accepts signed years.
+    let format = if arg.len() == 10 && arg.as_bytes()[2] == b'-' {
+        format_description!("[day]-[month]-[year]")
+    } else {
+        format_description!(version = 2, "[day].[month][optional [.[year]]]")
+    };
+    Ok(Date::parse(&arg, format)?)
 }
 
 #[cfg(test)]
@@ -126,6 +130,29 @@ mod tests {
     fn date_with_dots() {
         let result = parse_date("01.12.2014");
         assert_eq!(result.unwrap(), date!(2014 - 12 - 01));
+    }
+    #[test]
+    fn date_accepts_leap_day_with_either_separator() {
+        for input in ["29.02.2024", "29-02-2024"] {
+            assert_eq!(parse_date(input), Ok(date!(2024 - 02 - 29)));
+        }
+    }
+    #[test]
+    fn date_rejects_mixed_separators() {
+        assert!(parse_date("01.12-2014").is_err());
+        assert!(parse_date("01-12.2014").is_err());
+    }
+    #[test]
+    fn date_rejects_invalid_dates() {
+        for input in [
+            "29-02-2023",
+            "31-04-2024",
+            "01-13-2024",
+            "01-12",
+            "01-12--2014",
+        ] {
+            assert!(parse_date(input).is_err(), "{input}");
+        }
     }
     #[test]
     fn date_today() {
