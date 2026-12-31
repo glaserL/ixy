@@ -174,6 +174,22 @@ fn log_filters_today() {
         .stdout(predicate::str::contains("break").not());
 }
 #[test]
+fn log_accepts_hyphenated_date() {
+    TestRunner::new()
+        .log(Some("01-12-2014"))
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("2014-12-01"));
+}
+#[test]
+fn summarize_accepts_hyphenated_date() {
+    TestRunner::new()
+        .summarize(Some("01-12-2014"))
+        .unwrap()
+        .success()
+        .stdout(predicate::str::contains("2014-12-01"));
+}
+#[test]
 fn did_time_span() {
     let runner = TestRunner::new();
     runner

@@ -20,7 +20,7 @@ pub enum Commands {
     Status,
     /// Shows the log of activity
     Log {
-        /// If given, only shows activity on that day. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
+        /// Show only this day's activity ('today', 'yesterday', 'dd-mm-yyyy' or 'dd.mm.yyyy')
         #[arg(value_parser = parse_date)]
         when: Option<Date>,
         /// The maximum number of lines to show. Prints all entries if limit set to 0.
@@ -57,7 +57,7 @@ pub enum Commands {
     },
     /// Summarize activities on a day by duration
     Summarize {
-        /// (Default: Today) What day to summarize. Possible values: 'today', 'yesterday' or 'dd-mm-yyyy'
+        /// Day to summarize ('today', 'yesterday', 'dd-mm-yyyy' or 'dd.mm.yyyy'). Defaults to today.
         #[arg(value_parser = parse_date)]
         when: Option<Date>,
         /// Set level of subcategories that should be combined
